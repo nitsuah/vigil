@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI summaries show when they were generated, a failed generation no longer overwrites the saved summary, and an older cut-off summary is shown up to its last whole sentence (#574).
 - Signed-out visitors at an unknown address see the styled not-found page instead of the sign-in page (#575).
 
+- Dashboard sync (full and single-repo) no longer stalls on health checks. One repo's check needed more outbound requests than a Cloudflare Workers invocation allows, so these two flows now run it as three requests, reading files in bulk and batching database writes. Adding a repo, the GitHub webhook and loading the default repos still run every step in one request and can still hit that limit. Stale-branch counts work again.
+
+- Hidden repos can be restored again: push access confirmed by your GitHub token now grants it, since hidden repos are skipped by the sync that used to be the only source of grants.
+
+- Hidden repos have a Delete button that permanently removes them and their stored data from Vigil. It needs push access (or ownership of a repo GitHub no longer has). GitHub is untouched. The next sync adds back a repo that still exists on GitHub, is not archived and matches the current sync filters.
+
 - Report card titles and counters no longer split mid-word on laptop-width screens; header controls wrap to a second line when space runs out (#536).
 
 - Restored the visitor intro and short tour, the row expand button and other dead-end fixes, the mobile install-command wrap and the single security chip, which an out-of-date merge had removed (#536, #537).

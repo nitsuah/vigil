@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Repo, BestPractice } from '@/types/repo';
+import { HEALTH_STEPS } from '@/lib/sync-batch';
 
 interface FilePreview {
   path: string;
@@ -84,6 +85,42 @@ export function useRepoActions(
       console.error('Failed to restore repo:', error);
       setToastMessage('Failed to restore repo');
     }
+  };
+
+  /**
+   * Resolves to true if the repo's cached details should be dropped: it was
+   * deleted, or the outcome can't be confirmed. A 404 or a lost response may
+   * follow a delete that did happen, and the repo list can't settle it because
+   * it also leaves out repos the caller has lost access to.
+   */
+  const handleDeleteRepo = async (repoName: string, fullName: string): Promise<boolean> => {
+    const confirmed = window.confirm(
+      `Permanently delete ${fullName} from Vigil?
+
+Its stored health data, tasks and history are removed and cannot be recovered. The GitHub repository is not touched. A later sync can add it back as new.`
+    );
+    if (!confirmed) return false;
+    let reason = 'no response';
+    let unconfirmed = true;
+    try {
+      const res = await fetch(`/api/repos/${repoName}/delete?fullName=${encodeURIComponent(fullName)}`, { method: 'POST' });
+      if (res.ok) {
+        await refetchRepos();
+        setToastMessage(`Deleted ${fullName} from Vigil`);
+        return true;
+      }
+      unconfirmed = res.status === 404;
+      reason = (await res.json()).error;
+    } catch (error) {
+      console.error('Failed to delete repo:', error);
+    }
+    if (!unconfirmed) {
+      setToastMessage(`Failed to delete repo: ${reason}`);
+      return false;
+    }
+    await refetchRepos();
+    setToastMessage(`Could not confirm that ${fullName} was deleted (${reason}). The list has been refreshed.`);
+    return true;
   };
 
   const handleFixAllDocs = async (fullRepoName: string, missingDocs?: string[]) => {
@@ -443,7 +480,12 @@ export function useRepoActions(
   const handleSyncSingleRepo = async (repoName: string, onSuccess?: () => void) => {
     try {
       setSyncingRepo(repoName);
-      const res = await fetch(`/api/repos/${repoName}/sync`, { method: 'POST' });
+      // One request per step: a whole repo doesn't fit in one Workers invocation.
+      let res!: Response;
+      for (const step of HEALTH_STEPS) {
+        res = await fetch(`/api/repos/${repoName}/sync?step=${step}`, { method: 'POST' });
+        if (!res.ok) break;
+      }
       if (res.ok) {
         const data = await res.json();
         // Patch only this repo in the list — avoids a disruptive full refetch
@@ -651,6 +693,7 @@ export function useRepoActions(
     handleAddRepo,
     handleRemoveRepo,
     handleRestoreRepo,
+    handleDeleteRepo,
     handleFixAllDocs,
     handleFixDoc,
     handleFixStandard,

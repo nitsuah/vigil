@@ -27,7 +27,7 @@ export default function Dashboard() {
   const { data: session, status: sessionStatus } = useSession();
   const [showHidden, setShowHidden] = useState(false);
   const { repos, setRepos, loading, refetch } = useRepos(showHidden);
-  const { repoDetails, loadingDetails, fetchRepoDetails } = useRepoDetails();
+  const { repoDetails, loadingDetails, fetchRepoDetails, invalidateRepoDetails } = useRepoDetails();
   const { expandedRepos, toggleRepo } = useRepoExpansion();
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -84,6 +84,7 @@ export default function Dashboard() {
     handleAddRepo,
     handleRemoveRepo,
     handleRestoreRepo,
+    handleDeleteRepo,
     handleFixAllDocs,
     handleFixDoc,
     handleFixStandard,
@@ -321,6 +322,11 @@ export default function Dashboard() {
     });
   }, [handleSyncSingleRepo, fetchRepoDetails]);
 
+  // A deleted repo's cached details must not resurface if a sync adds it back
+  const handleDeleteAndForget = async (repo: { name: string; full_name: string }): Promise<void> => {
+    if (await handleDeleteRepo(repo.name, repo.full_name)) invalidateRepoDetails(repo.name);
+  };
+
   // Poll expanded panels every 5 minutes: re-syncs the repo then re-fetches
   // detail data. The timer resets if the panel is collapsed before it fires.
   useRepoPolling(expandedRepos, handleSyncAndRefresh);
@@ -438,6 +444,7 @@ export default function Dashboard() {
                   onGenerateSummary={() => handleGenerateSummary(repo.name)}
                   onSyncSingleRepo={() => handleSyncAndRefresh(repo.name)}
                   onUnhide={() => handleRestoreRepo(repo.name)}
+                  onDelete={() => handleDeleteAndForget(repo)}
                   onOpenChat={session ? () => setChatRepoName(repo.name) : undefined}
                   onTierChange={(tier) => handleTierChange(repo.id, tier)}
                 />
@@ -527,6 +534,7 @@ export default function Dashboard() {
                       onGenerateSummary={() => handleGenerateSummary(repo.name)}
                       onSyncSingleRepo={() => handleSyncAndRefresh(repo.name)}
                       onUnhide={() => handleRestoreRepo(repo.name)}
+                      onDelete={() => handleDeleteAndForget(repo)}
                       onOpenChat={session ? () => setChatRepoName(repo.name) : undefined}
                       onTierChange={(tier) => handleTierChange(repo.id, tier)}
                     />
