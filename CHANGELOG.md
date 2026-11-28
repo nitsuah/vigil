@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- CI: add a gated Cloudflare Workers deploy workflow (skipped unless `CLOUDFLARE_API_TOKEN` is set). YAML lives at `docs/github-workflows/deploy.yml` until a `workflow`-scoped token can install it under `.github/workflows/` (#581).
+
 - CI: run the risk guard from the trusted base-branch workflow after bootstrap.
 
 - CI: pull requests now run the shared risk guard check (`.github/workflows/risk-guard.yml`) (#527).
@@ -25,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A cut-off AI summary keeps a complete sentence that ends in an abbreviation such as "U.S." or "etc." (#574).
+- AI summaries show when they were generated, a failed generation no longer overwrites the saved summary, and an older cut-off summary is shown up to its last whole sentence (#574).
 - Signed-out visitors at an unknown address see the styled not-found page instead of the sign-in page (#575).
 
 - Dashboard sync (full and single-repo) no longer stalls on health checks. One repo's check needed more outbound requests than a Cloudflare Workers invocation allows, so these two flows now run it as three requests, reading files in bulk and batching database writes. Adding a repo, the GitHub webhook and loading the default repos still run every step in one request and can still hit that limit. Stale-branch counts work again.
@@ -37,10 +41,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Restored the visitor intro and short tour, the row expand button and other dead-end fixes, the mobile install-command wrap and the single security chip, which an out-of-date merge had removed (#536, #537).
 
+- The guided tour skips steps whose target is missing or hidden, finds the sync-all button and the mobile card's actions, and its security step points at the Security card (#569).
+
 - The health strip labels each value and shows one security chip; roadmap and task items render inline code and links; an AI summary cut off mid-sentence is no longer saved as finished (#536).
 - Desktop rows have a keyboard expand button; the empty dashboard includes its own sync control; the app has a styled not-found page; reports use fewer columns below 1280 px and larger touch targets on phones (#536).
 
 - Signed-out visitors get a dismissible intro with a legend and a tour button; the tour defaults to 5 manual steps, ignores backdrop clicks, can be resumed, and highlights the copy of a control that is on screen (#536).
+
+- Health strip chips explain themselves on tap or keyboard; document status shows each name and state in words, on phones too; the Metrics card says its values are self-reported from METRICS.md, counts them as values, and keeps full dates instead of the year (full dates appear after each repo's next sync) (#570, #571, #572, #573).
 - Cloudflare branch builds no longer fail at the preview step: `wrangler.jsonc` has an empty `previews` block.
 
 - The daily metrics sync now reaches every tracked repo on Workers Free, where it used to stop with "Too many subrequests" after a few. `POST /api/metrics/sync` syncs one batch within a counted budget of 40 subrequests (GitHub requests and Neon queries) and returns a repo-id cursor that `metrics-sync.yml` follows until `done`. A first backfill too large for one call resumes from the newest update it read. The workflow fails if any repo fails; because its log is public, private or unverified repos are shown by id and errors as categories (full detail stays in the Worker logs). Temporary `-ghsa-` advisory forks are no longer synced by this job or queued by the dashboard sync (#456).

@@ -462,7 +462,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
       if (res.ok) {
         const data = await res.json();
         setRepos((prev) =>
-          prev.map((r) => (r.name === repoName ? { ...r, ai_summary: data.summary } : r))
+          prev.map((r) => (r.name === repoName ? { ...r, ai_summary: data.summary, ai_summary_generated_at: data.generatedAt } : r))
         );
         setToastMessage(`AI summary generated for ${repoName}.`);
       } else {
