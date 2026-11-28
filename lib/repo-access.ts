@@ -186,20 +186,36 @@ export async function claimRepoGrant(
     accessToken: string | undefined,
     fetchImpl: typeof fetch = fetch
 ): Promise<boolean> {
-    if (!githubUserId || !accessToken || !fullName || !/^[\w.-]+\/[\w.-]+$/.test(fullName)) return false;
+    if (!githubUserId || !fullName) return false;
+    if ((await checkPushAccess(fullName, accessToken, fetchImpl)) !== 'push') return false;
+    await grantRepoAccess(db, fullName, githubUserId);
+    return true;
+}
+
+/**
+ * What GitHub says right now about the caller's write access to `fullName`.
+ * Used where a stored grant is not enough: grants come from any route that
+ * could merely read the repo. Anything inconclusive is 'denied'; 'missing' means
+ * GitHub returned 404.
+ */
+export async function checkPushAccess(
+    fullName: string,
+    accessToken: string | undefined,
+    fetchImpl: typeof fetch = fetch
+): Promise<'push' | 'missing' | 'denied'> {
+    if (!accessToken || !/^[\w.-]+\/[\w.-]+$/.test(fullName)) return 'denied';
     try {
         const res = await fetchImpl(`https://api.github.com/repos/${fullName}`, {
             headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/vnd.github+json', 'User-Agent': 'vigil' },
             signal: AbortSignal.timeout(REVALIDATE_TIMEOUT_MS),
         });
-        if (res.status !== 200) return false;
+        if (res.status === 404) return 'missing';
+        if (res.status !== 200) return 'denied';
         const body = (await res.json()) as { permissions?: { push?: boolean } };
-        if (body.permissions?.push !== true) return false;
+        return body.permissions?.push === true ? 'push' : 'denied';
     } catch {
-        return false;
+        return 'denied';
     }
-    await grantRepoAccess(db, fullName, githubUserId);
-    return true;
 }
 
 /**

@@ -109,8 +109,8 @@ export class GitHubClient {
     return Repos.getFileLastModified(this.octokit, owner || this.owner, repo, path);
   }
 
-  getFileContents(repo: string, paths: string[], owner?: string): Promise<Map<string, string | null>> {
-    return Repos.getFileContents(this.octokit, owner || this.owner, repo, paths);
+  getFileContents(repo: string, paths: string[], owner?: string, mustBeComplete?: readonly string[]): Promise<Map<string, string | null>> {
+    return Repos.getFileContents(this.octokit, owner || this.owner, repo, paths, mustBeComplete);
   }
 
   async getRepoFileList(repo: string, owner?: string): Promise<string[]> {

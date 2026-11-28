@@ -127,22 +127,25 @@ const FILES_PER_QUERY = 50;
 /**
  * Text of many default-branch files, FILES_PER_QUERY per GraphQL request. A
  * path that doesn't exist (or is binary) maps to null. Request errors throw, so
- * callers can't mistake an unreachable file for a missing one.
+ * callers can't mistake an unreachable file for a missing one. GitHub cuts very
+ * large files short: that throws too for paths in `mustBeComplete` (all of them
+ * by default); other paths keep the partial text.
  */
 export async function getFileContents(
   octokit: Octokit,
   owner: string,
   repo: string,
-  paths: string[]
+  paths: string[],
+  mustBeComplete: readonly string[] = paths
 ): Promise<Map<string, string | null>> {
   const contents = new Map<string, string | null>();
   for (let start = 0; start < paths.length; start += FILES_PER_QUERY) {
     const chunk = paths.slice(start, start + FILES_PER_QUERY);
     // Paths come from the repo's own tree, so they travel as variables, never in the query text.
     const declarations = chunk.map((_, i) => `$e${i}: String!`).join(', ');
-    const fields = chunk.map((_, i) => `f${i}: object(expression: $e${i}) { ... on Blob { text } }`).join('\n');
+    const fields = chunk.map((_, i) => `f${i}: object(expression: $e${i}) { ... on Blob { text isTruncated } }`).join('\n');
     const variables = Object.fromEntries(chunk.map((path, i) => [`e${i}`, `HEAD:${path}`]));
-    const result = await octokit.graphql<{ repository: Record<string, { text?: string | null } | null> | null }>(
+    const result = await octokit.graphql<{ repository: Record<string, { text?: string | null; isTruncated?: boolean } | null> | null }>(
       `query($owner: String!, $repo: String!, ${declarations}) {
         repository(owner: $owner, name: $repo) {
           ${fields}
@@ -151,7 +154,11 @@ export async function getFileContents(
       { owner, repo, ...variables }
     );
     if (!result.repository) throw new Error('Repository contents unavailable');
-    chunk.forEach((path, i) => contents.set(path, result.repository?.[`f${i}`]?.text ?? null));
+    chunk.forEach((path, i) => {
+      const blob = result.repository?.[`f${i}`];
+      if (blob?.isTruncated && mustBeComplete.includes(path)) throw new Error(`GitHub truncated ${path}`);
+      contents.set(path, blob?.text ?? null);
+    });
   }
   return contents;
 }

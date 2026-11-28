@@ -26,6 +26,9 @@ const DOC_PATHS = [
     'CONTRIBUTING.md', '.github/CONTRIBUTING.md', 'docs/CONTRIBUTING.md',
 ];
 
+// Docs parsed into stored rows: a cut-off copy would delete the rows past the cut.
+const PARSED_DOC_PATHS = DOC_PATHS.filter((p) => /(ROADMAP|TASKS|METRICS|FEATURES)\.md$/i.test(p));
+
 const ORG_GITHUB_FALLBACK_CACHE = new Map<string, { files: string[]; expiresAt: number }>();
 const FALLBACK_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -380,7 +383,7 @@ async function syncRepoContent(repo: RepoMetadata, github: GitHubClient, db: any
     // never recorded as missing just because GitHub couldn't be reached.
     const testFiles = fileList.filter((f) => TESTABLE_SOURCE.test(f) && isTestFile(f)).slice(0, MAX_TEST_FILES);
     const sampledFiles = fileList.filter((f) => SOURCE_FILE.test(f)).slice(0, 40);
-    const contents = await github.getFileContents(repo.name, [...new Set([...DOC_PATHS, ...testFiles, ...sampledFiles])], owner);
+    const contents = await github.getFileContents(repo.name, [...new Set([...DOC_PATHS, ...testFiles, ...sampledFiles])], owner, PARSED_DOC_PATHS);
     const read = (path: string): string | null => contents.get(path) ?? null;
     const firstOf = (...paths: string[]): string | null => paths.map(read).find((c) => !!c) ?? null;
 

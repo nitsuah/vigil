@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { getNeonClient } from '@/lib/db';
+import { ensureSchema, getNeonClient } from '@/lib/db';
 import logger from '@/lib/log';
-import { isOwnNamespace } from '@/lib/repo-access';
-import { resolveWritableRepo } from '@/lib/repo-access-guard';
+import { checkPushAccess, isOwnNamespace } from '@/lib/repo-access';
+
+const notFound = () => NextResponse.json({ error: 'Repo not found' }, { status: 404 });
 
 /**
  * Permanently removes a hidden repo and, through ON DELETE CASCADE, everything
- * stored for it. Nothing on GitHub changes, so a later sync adds the repo back
- * as new if GitHub still lists it.
+ * stored for it. Nothing on GitHub changes, so a later sync can add the repo
+ * back as new.
+ *
+ * Short names repeat across owners, so `?fullName=` picks the exact row. A
+ * stored repo_access grant is not enough here (read access can earn one):
+ * GitHub must confirm push access now.
  */
 export async function POST(
     request: NextRequest,
@@ -21,25 +26,24 @@ export async function POST(
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const resolved = await resolveWritableRepo(params.name, session);
-        const db = getNeonClient();
-        let repoId: string | undefined = resolved.repo?.id;
-
-        if (resolved.response) {
-            // A repo deleted or renamed on GitHub can't be verified any more;
-            // its owner may still clear it out.
-            if (resolved.response.status !== 404) return resolved.response;
-            const rows = await db`SELECT id, full_name FROM repos WHERE name = ${params.name} AND is_hidden = TRUE`;
-            const owned: string[] = [];
-            for (const row of rows) {
-                if (await isOwnNamespace(row.full_name, session.accessToken)) owned.push(row.id);
-            }
-            if (owned.length !== 1) return resolved.response;
-            repoId = owned[0];
+        const fullName = request.nextUrl.searchParams.get('fullName') ?? '';
+        if (fullName.split('/').length !== 2 || fullName.split('/')[1] !== params.name) {
+            return NextResponse.json({ error: 'fullName must be owner/name for this repository' }, { status: 400 });
         }
 
+        const db = getNeonClient();
+        await ensureSchema(db);
+        const rows = await db`SELECT id FROM repos WHERE full_name = ${fullName}`;
+        if (rows.length === 0) return notFound();
+
+        const access = await checkPushAccess(fullName, session.accessToken);
+        // A repo deleted or renamed on GitHub can't be verified any more; its
+        // owner may still clear it out.
+        const allowed = access === 'push' || (access === 'missing' && (await isOwnNamespace(fullName, session.accessToken)));
+        if (!allowed) return notFound();
+
         // Only hidden repos can be deleted, so a visible one takes two deliberate steps.
-        const deleted = await db`DELETE FROM repos WHERE id = ${repoId} AND is_hidden = TRUE RETURNING id`;
+        const deleted = await db`DELETE FROM repos WHERE id = ${rows[0].id} AND is_hidden = TRUE RETURNING id`;
         if (deleted.length === 0) {
             return NextResponse.json({ error: 'Hide the repository before deleting it' }, { status: 409 });
         }

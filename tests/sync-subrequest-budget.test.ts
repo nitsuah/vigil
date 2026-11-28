@@ -33,6 +33,19 @@ describe('getFileContents', () => {
   });
 });
 
+describe('truncated files', () => {
+  const octokit = { graphql: async () => ({ repository: { f0: { text: 'partial', isTruncated: true } } }) } as never;
+
+  it('throws for a file that must be complete', async () => {
+    await expect(getFileContents(octokit, 'octo', 'big', ['TASKS.md'])).rejects.toThrow('truncated');
+  });
+
+  it('keeps the partial text of any other file', async () => {
+    const contents = await getFileContents(octokit, 'octo', 'big', ['CHANGELOG.md'], ['TASKS.md']);
+    expect(contents.get('CHANGELOG.md')).toBe('partial');
+  });
+});
+
 describe('docs step on a large repo', () => {
   it('stays within the subrequest budget however many files and tasks there are', async () => {
     let subrequests = 0;
