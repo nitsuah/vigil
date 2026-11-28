@@ -87,27 +87,21 @@ export function useRepoActions(
     }
   };
 
-  // After a failed delete: true only if the full list (hidden repos included)
-  // loads and no longer has the repo, e.g. when the success response was lost.
-  const isRepoGone = async (fullName: string): Promise<boolean> => {
-    try {
-      const res = await fetch('/api/repos?showHidden=true');
-      if (!res.ok) return false;
-      const list: unknown = await res.json();
-      return Array.isArray(list) && !list.some((r: Repo) => r.full_name === fullName);
-    } catch {
-      return false;
-    }
-  };
-
-  /** Resolves to true once the repo is gone from Vigil. */
+  /**
+   * Resolves to true if the repo's cached details should be dropped: it was
+   * deleted, or the outcome can't be confirmed. A 404 or a lost response may
+   * follow a delete that did happen, and the repo list can't settle it because
+   * it also leaves out repos the caller has lost access to.
+   */
   const handleDeleteRepo = async (repoName: string, fullName: string): Promise<boolean> => {
     const confirmed = window.confirm(
-      `Permanently delete ${fullName} from Vigil?\n\nIts stored health data, tasks and history are removed and cannot be recovered. The GitHub repository is not touched. A later sync can add it back as new.`
+      `Permanently delete ${fullName} from Vigil?
+
+Its stored health data, tasks and history are removed and cannot be recovered. The GitHub repository is not touched. A later sync can add it back as new.`
     );
     if (!confirmed) return false;
-    let failure = 'Failed to delete repo';
-    let mayBeGone = true; // no response at all: the delete may still have happened
+    let reason = 'no response';
+    let unconfirmed = true;
     try {
       const res = await fetch(`/api/repos/${repoName}/delete?fullName=${encodeURIComponent(fullName)}`, { method: 'POST' });
       if (res.ok) {
@@ -115,19 +109,18 @@ export function useRepoActions(
         setToastMessage(`Deleted ${fullName} from Vigil`);
         return true;
       }
-      mayBeGone = res.status === 404;
-      const err = await res.json();
-      failure = `Failed to delete repo: ${err.error}`;
+      unconfirmed = res.status === 404;
+      reason = (await res.json()).error;
     } catch (error) {
       console.error('Failed to delete repo:', error);
     }
-    if (mayBeGone && (await isRepoGone(fullName))) {
-      await refetchRepos();
-      setToastMessage(`Deleted ${fullName} from Vigil`);
-      return true;
+    if (!unconfirmed) {
+      setToastMessage(`Failed to delete repo: ${reason}`);
+      return false;
     }
-    setToastMessage(failure);
-    return false;
+    await refetchRepos();
+    setToastMessage(`Could not confirm that ${fullName} was deleted (${reason}). The list has been refreshed.`);
+    return true;
   };
 
   const handleFixAllDocs = async (fullRepoName: string, missingDocs?: string[]) => {

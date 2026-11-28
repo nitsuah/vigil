@@ -45,9 +45,14 @@ describe('POST /api/repos/[name]/delete', () => {
     expect(deletes()).toHaveLength(owner ? 1 : 0);
   });
 
-  it('asks for a hidden repo', async () => {
+  it('leaves a visible repo alone and asks for it to be hidden first', async () => {
     checkPushAccess.mockResolvedValue('push');
-    db.mockImplementation(async (strings: TemplateStringsArray) => (strings.join('').includes('DELETE') ? [] : [{ id: 'row-1' }]));
+    // The row is visible: only a DELETE without the hidden filter would match it.
+    db.mockImplementation(async (strings: TemplateStringsArray) => {
+      const sql = strings.join('?');
+      if (!sql.includes('DELETE')) return [{ id: 'row-1' }];
+      return sql.includes('is_hidden = TRUE') ? [] : [{ id: 'row-1' }];
+    });
     expect((await call()).status).toBe(409);
   });
 
