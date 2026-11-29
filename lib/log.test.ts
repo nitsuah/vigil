@@ -44,6 +44,18 @@ describe('log', () => {
     });
   });
 
+  describe('errors', () => {
+    it('logs the message, code and stack as one string, without other properties', () => {
+      const error = Object.assign(new Error('deadlock detected'), { code: '40P01', request: { secret: 'x' } });
+      warn('Sync failed:', error);
+
+      const logged = consoleWarnSpy.mock.calls[0][1] as string;
+      expect(logged.split('\n')[0]).toBe('Error: deadlock detected (code=40P01)');
+      expect(logged).toMatch(/\n\s+at /);
+      expect(logged).not.toContain('secret');
+    });
+  });
+
   describe('warn', () => {
     it('should always log warn messages', () => {
       warn('warning message');

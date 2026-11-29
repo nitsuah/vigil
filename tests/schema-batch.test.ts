@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { wrapBenignDuplicates } from '../lib/db';
+import { SCHEMA_VERSION, wrapMigration } from '../lib/db';
 import { SCHEMA_MIGRATIONS } from '../lib/schema-migrations';
 
-describe('wrapBenignDuplicates', () => {
+describe('wrapMigration', () => {
   it('wraps a statement in a DO block that ignores duplicate errors', () => {
-    const sql = wrapBenignDuplicates('ALTER TABLE repos ADD COLUMN x text');
+    const sql = wrapMigration('ALTER TABLE repos ADD COLUMN x text', SCHEMA_VERSION);
+    expect(SCHEMA_VERSION).toMatch(/^[0-9a-f]{16}$/);
+    expect(sql).toContain(`WHERE version = '${SCHEMA_VERSION}') THEN RETURN`);
     expect(sql).toContain('EXECUTE $vigil_stmt$ALTER TABLE repos ADD COLUMN x text$vigil_stmt$');
     expect(sql).toContain('duplicate_column OR duplicate_table OR duplicate_object');
   });
