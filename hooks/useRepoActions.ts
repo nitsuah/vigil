@@ -517,7 +517,9 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
 
   const handleSyncSingleRepo = (repoName: string, onSuccess?: () => void): Promise<void> => {
     const queue = syncQueue.current;
-    if (queue.isBusy() && !queue.has(repoName)) {
+    if (queue.has(repoName)) {
+      setToastMessage(`${repoName} is already syncing or queued.`);
+    } else if (queue.isBusy()) {
       setToastMessage(`${repoName} will sync after the one in progress.`);
     }
     return queue.add(repoName, () => syncSingleRepo(repoName, onSuccess));
