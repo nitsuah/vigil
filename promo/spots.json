@@ -1265,12 +1265,16 @@
     {
       "id": "priority-first-tasks-card",
       "title": "Priority-First Tasks Card",
-      "category": "Cross-Repo Orchestration"
+      "category": "Cross-Repo Orchestration",
+      "screenshots": [],
+      "spots": []
     },
     {
       "id": "nightly-journeys",
       "title": "Nightly Journeys",
-      "category": "Security & Content Safety"
+      "category": "Security & Content Safety",
+      "screenshots": [],
+      "spots": []
     }
   ],
   "spots": [

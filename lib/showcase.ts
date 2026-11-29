@@ -266,7 +266,7 @@ const UNSHIPPED = /^(planned|roadmap|future|backlog|ideas?|wip|in[- ]progress)(?
  * to screenshot: tech stack, deployment, community standards, tracked docs,
  * market notes and "last updated" stamps.
  */
-const NON_FEATURE = /^(tech(nology)?\s+stack|deployment\s*$|(best practices|community standards)\b|tracked documentation|(ai\/ml\s*&\s*)?market\b|market-relevant|last (updated|validated)|changelog|license|contributing)/i;
+const NON_FEATURE = /^(tech(nology)?\s+stack|deployment\s*$|(best practices|community standards)\b|tracked documentation|(ai\/ml\s*&\s*)?market\b|market-relevant|last (updated|validated)|(changelog|license|contributing)\s*$)/i;
 
 /**
  * Parses the FEATURES.md convention: `##`/`###` category headings with
