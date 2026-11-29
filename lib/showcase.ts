@@ -262,6 +262,13 @@ function cleanHeading(h: string): string {
 const UNSHIPPED = /^(planned|roadmap|future|backlog|ideas?|wip|in[- ]progress)(?![\w-])/i;
 
 /**
+ * Sections that describe the project, not product features, so there is nothing
+ * to screenshot: tech stack, deployment, community standards, tracked docs,
+ * market notes and "last updated" stamps.
+ */
+const NON_FEATURE = /^(tech(nology)?\s+stack|deployment\s*$|(best practices|community standards)\b|tracked documentation|ai\/ml\s*&\s*market|market-relevant|last (updated|validated)|changelog|license|contributing)/i;
+
+/**
  * Parses the FEATURES.md convention: `##`/`###` category headings with
  * `- **Name**: description` bullets, optionally prefixed by a `` `[tag]` `` or
  * `[x]`/`[ ]` status. Unchecked boxes, unshipped tags and bullets under an
@@ -275,13 +282,21 @@ export function parseFeatures(md: string): Feature[] {
     let category = 'General';
     // Level of the unshipped heading being skipped; its subsections stay skipped until a heading at that level or higher.
     let skipLevel = 0;
+    // Level of a non-feature section (tech stack, standards...). Its bullets are still read so they
+    // reserve their ids exactly as before, keeping later duplicate titles on the same id; they are
+    // just not returned.
+    let hideLevel = 0;
     for (const line of md.split(/\r?\n/)) {
-        const h = line.match(/^(#{2,4})\s+(.+?)\s*#*\s*$/);
+        const h = line.match(/^(#{1,4})\s+(.+?)\s*#*\s*$/);
         if (h) {
             const level = h[1].length;
+            if (hideLevel && level <= hideLevel) hideLevel = 0;
+            // A level-1 heading (the document title) ends any skip but never names a category.
+            if (level === 1) { skipLevel = 0; continue; }
             if (skipLevel && level > skipLevel) continue;
             category = cleanHeading(h[2]);
             skipLevel = UNSHIPPED.test(category) ? level : 0;
+            if (!hideLevel && NON_FEATURE.test(category)) hideLevel = level;
             continue;
         }
         if (skipLevel) continue;
@@ -296,7 +311,7 @@ export function parseFeatures(md: string): Feature[] {
         if (seen.has(id)) id = slugify(`${category}-${title}`);
         if (seen.has(id)) continue;
         seen.add(id);
-        out.push({ id, title, category });
+        if (!hideLevel) out.push({ id, title, category });
     }
     return out;
 }

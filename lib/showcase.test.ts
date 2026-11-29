@@ -52,6 +52,50 @@ describe('parseFeatures status tags and unshipped work', () => {
         expect(parseFeatures(md).map(f => f.id)).toEqual(['barcode-scanning', 'capture-queue', 'be-kind-rewind']);
     });
 
+    it('skips non-feature sections such as tech stack, standards and last-updated stamps', () => {
+        const md = [
+            '## 🎯 Core Capabilities',
+            '### 📊 Repository Intelligence',
+            '- **Health Score** — scored',
+            '## 🤖 AI/ML & Market Trends',
+            '- **Agents** — trend note',
+            '## 📅 Last Validated',
+            '### 📋 Tracked Documentation',
+            '- **README.md** — tracked file',
+            '## ✨ Best Practices & Community Standards',
+            '### 🛡️ Community Standards',
+            '- **SECURITY.md** — policy file',
+            '## 🛠️ Technology Stack',
+            '### 💻 Frontend',
+            '- **Next.js** — framework',
+            '## 🚀 Deployment',
+            '- **Cloudflare Workers** — host',
+            '## 💯 Health Score System',
+            '- **Badges** — shipped',
+        ].join('\n');
+        expect(parseFeatures(md).map(f => f.id)).toEqual(['health-score', 'badges']);
+    });
+
+    it('keeps ids stable: a skipped duplicate title still reserves its id', () => {
+        const md = ['## Technology Stack', '- **Search**: Postgres FTS', '## Core', '- **Search**: find repos'].join('\n');
+        expect(parseFeatures(md)).toEqual([{ id: 'core-search', title: 'Search', category: 'Core' }]);
+    });
+
+    it('a level-1 heading ends a skipped section without naming a category', () => {
+        const md = ['## Technology Stack', '- **Next.js**: framework', '# Appendix', '- **Exports**: CSV'].join('\n');
+        expect(parseFeatures(md)).toEqual([{ id: 'exports', title: 'Exports', category: 'Technology Stack' }]);
+    });
+
+    it('a bare "Market" heading is a feature section; "AI/ML & Market Trends" is not', () => {
+        const md = ['## Market', '- **Price Watch**: alerts', '## AI/ML & Market Trends', '- **Agents**: note'].join('\n');
+        expect(parseFeatures(md).map(f => f.id)).toEqual(['price-watch']);
+    });
+
+    it('keeps features under a heading that only starts with "Deployment"', () => {
+        const md = ['## 🚀 Deployment History', '- **Rollback**: restore a deployment', '## Deployment', '- **Cloudflare Workers** — host'].join('\n');
+        expect(parseFeatures(md).map(f => f.id)).toEqual(['rollback']);
+    });
+
     it('skips unchecked boxes and subsections nested under a Planned section', () => {
         const md = [
             '## Core',
