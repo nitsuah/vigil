@@ -76,6 +76,11 @@ describe('parseFeatures status tags and unshipped work', () => {
         expect(parseFeatures(md).map(f => f.id)).toEqual(['health-score', 'badges']);
     });
 
+    it('keeps features under a heading that only starts with "Deployment"', () => {
+        const md = ['## 🚀 Deployment History', '- **Rollback**: restore a deployment', '## Deployment', '- **Cloudflare Workers** — host'].join('\n');
+        expect(parseFeatures(md).map(f => f.id)).toEqual(['rollback']);
+    });
+
     it('skips unchecked boxes and subsections nested under a Planned section', () => {
         const md = [
             '## Core',
