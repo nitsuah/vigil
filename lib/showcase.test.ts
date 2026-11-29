@@ -52,6 +52,30 @@ describe('parseFeatures status tags and unshipped work', () => {
         expect(parseFeatures(md).map(f => f.id)).toEqual(['barcode-scanning', 'capture-queue', 'be-kind-rewind']);
     });
 
+    it('skips non-feature sections such as tech stack, standards and last-updated stamps', () => {
+        const md = [
+            '## 🎯 Core Capabilities',
+            '### 📊 Repository Intelligence',
+            '- **Health Score** — scored',
+            '## 🤖 AI/ML & Market Trends',
+            '- **Agents** — trend note',
+            '## 📅 Last Validated',
+            '### 📋 Tracked Documentation',
+            '- **README.md** — tracked file',
+            '## ✨ Best Practices & Community Standards',
+            '### 🛡️ Community Standards',
+            '- **SECURITY.md** — policy file',
+            '## 🛠️ Technology Stack',
+            '### 💻 Frontend',
+            '- **Next.js** — framework',
+            '## 🚀 Deployment',
+            '- **Cloudflare Workers** — host',
+            '## 💯 Health Score System',
+            '- **Badges** — shipped',
+        ].join('\n');
+        expect(parseFeatures(md).map(f => f.id)).toEqual(['health-score', 'badges']);
+    });
+
     it('skips unchecked boxes and subsections nested under a Planned section', () => {
         const md = [
             '## Core',

@@ -262,6 +262,13 @@ function cleanHeading(h: string): string {
 const UNSHIPPED = /^(planned|roadmap|future|backlog|ideas?|wip|in[- ]progress)(?![\w-])/i;
 
 /**
+ * Sections that describe the project, not product features, so there is nothing
+ * to screenshot: tech stack, deployment, community standards, tracked docs,
+ * market notes and "last updated" stamps.
+ */
+const NON_FEATURE = /^(tech(nology)?\s+stack|deployment|(best practices|community standards)\b|tracked documentation|(ai\/ml\s*&\s*)?market\b|market-relevant|last (updated|validated)|changelog|license|contributing)/i;
+
+/**
  * Parses the FEATURES.md convention: `##`/`###` category headings with
  * `- **Name**: description` bullets, optionally prefixed by a `` `[tag]` `` or
  * `[x]`/`[ ]` status. Unchecked boxes, unshipped tags and bullets under an
@@ -281,7 +288,7 @@ export function parseFeatures(md: string): Feature[] {
             const level = h[1].length;
             if (skipLevel && level > skipLevel) continue;
             category = cleanHeading(h[2]);
-            skipLevel = UNSHIPPED.test(category) ? level : 0;
+            skipLevel = UNSHIPPED.test(category) || NON_FEATURE.test(category) ? level : 0;
             continue;
         }
         if (skipLevel) continue;
