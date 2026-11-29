@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Journeys: refresh the phone and repo-detail screenshot baselines after the document-state labels changed.
 - The showcase audit no longer counts tech stack, deployment, community-standard files, tracked docs, market notes or "last updated" stamps as features; `promo/spots.json` drops 54 such entries and gains Priority-First Tasks Card and Nightly Journeys (#578).
 - A cut-off AI summary keeps a complete sentence that ends in an abbreviation such as "U.S." or "etc." (#574).
 - AI summaries show when they were generated, a failed generation no longer overwrites the saved summary, and an older cut-off summary is shown up to its last whole sentence (#574).
