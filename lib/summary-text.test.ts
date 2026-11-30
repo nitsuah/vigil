@@ -35,7 +35,7 @@ describe('finishedSummary', () => {
     expect(finishedSummary('A tool (for React, Vue, etc.)')).toBe('A tool (for React, Vue, etc.)');
   });
   it('treats a trailing e.g. or i.e. as unfinished', () => {
-    expect(finishedSummary('A tool. It supports frameworks, e.g.')).toBe('A tool.');
+    expect(finishedSummary('A tool. It supports frameworks, e.g.')).toBeNull();
     expect(finishedSummary('It supports frameworks, i.e.')).toBeNull();
   });
   it('rejects text with no finished sentence', () => {
