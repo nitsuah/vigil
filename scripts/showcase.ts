@@ -22,6 +22,7 @@ import {
     classifyElements,
     detectShowcaseFiles,
     findPagesHtml,
+    featuresCoverageCell,
     gitInspectArgs,
     injectExpandKit,
     isBrandWorkflow,
@@ -177,7 +178,7 @@ function printTable(scans: RepoScan[]) {
         const errs = s.audit.gaps.filter(g => g.severity === 'error').length;
         const warns = s.audit.gaps.filter(g => g.severity === 'warn').length;
         return [s.name, cell(e.screenshots), cell(e.diagrams), cell(e.videos), cell(e.pages),
-            c.features ? `${c.withVisual + c.exempt}/${c.features}` : '-', `${errs}E ${warns}W`];
+            featuresCoverageCell(c), `${errs}E ${warns}W`];
     });
     const w = head.map((h, i) => Math.max(h.length, ...rows.map(r => r[i].length)));
     const line = (r: string[]) => r.map((v, i) => v.padEnd(w[i])).join('  ');
