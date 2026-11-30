@@ -9,8 +9,9 @@
  * script against the production database, causing "column does not exist"
  * sync failures.
  *
- * `ensureSchema()` (lib/db.ts) applies every statement here before each sync,
- * so the live schema self-heals. Append new
+ * `ensureSchema()` (lib/db.ts) applies the list once per version of it (a hash
+ * of these statements), so the live schema self-heals after a deploy that
+ * changes the list. Append new
  * `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS`
  * statements here when adding a column - do not create a new
  * scripts/migrate-*.ts file or API route.

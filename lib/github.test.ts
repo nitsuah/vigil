@@ -70,10 +70,6 @@ vi.mock('@octokit/rest', () => {
     };
 });
 
-vi.mock('@octokit/plugin-throttling', () => ({
-    throttling: {},
-}));
-
 vi.mock('@octokit/plugin-retry', () => ({
     retry: {},
 }));

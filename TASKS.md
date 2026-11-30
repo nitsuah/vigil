@@ -10,6 +10,7 @@ updated: 2026-11-23
   - Priority: P1
   - Done 2026-11-24: sync is client-driven and chunked (`/api/sync-repos` queues, `/api/sync-repos/batch` does awaited batches, the dashboard drives and resumes the loop); mocked tests cover it.
   - Remaining: confirm on the Cloudflare deploy that a real run completes (`sync_progress` advances batch by batch) and record actual subrequests for a large-repo health pass. #494 now caps the identified pagination sources; keep #305 open until live evidence is recorded.
+  - Partial 2026-11-29: Workers logs showed schema-migration deadlocks and requests cancelled as hung; fixed in code (migrate once per schema version, throttling plugin removed, single-repo syncs queued). Live verification is still open.
 
 - [ ] Delivery metrics tab (vigil#456): flow metrics, not a backlog snapshot.
   - Priority: P1

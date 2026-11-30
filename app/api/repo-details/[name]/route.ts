@@ -135,7 +135,7 @@ export async function GET(
             securityConfig
         });
     } catch (error: unknown) {
-        logger.warn('Error fetching repo details:', error);
+        logger.warn(`Error fetching repo details for ${params.name}:`, error);
         return NextResponse.json({ error: 'Failed to fetch repo details' }, { status: 500 });
     }
 }
