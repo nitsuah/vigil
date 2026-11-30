@@ -17,6 +17,7 @@ import path from 'node:path';
 import { assertParentInside, ensureDirInside, readFileInside, writeAtomic } from '../lib/atomic-write';
 import { detectVisualDocs, findVisualAssets, visualAutomation } from '../lib/visual-docs';
 import {
+    auditRowLabel,
     auditShowcase,
     classifyElements,
     detectShowcaseFiles,
@@ -157,7 +158,7 @@ function scan(root: string): RepoScan {
         brandWorkflows,
         notes,
     });
-    return { name: path.basename(path.resolve(root)), root, fileList, featuresPath, audit, manifest, screenshots, pagesDirs };
+    return { name: auditRowLabel(manifest, path.basename(path.resolve(root))), root: path.resolve(root), fileList, featuresPath, audit, manifest, screenshots, pagesDirs };
 }
 
 /** Repo names from the "Tracked" table in stash's scope.md (first column). */
@@ -169,6 +170,11 @@ function scopeRepos(scopePath: string): string[] {
 
 const ICON: Record<string, string> = { ci: '●', tracked: '●', deployed: '●', static: '◐', untracked: '◐', orphaned: '✖', missing: '·' };
 
+function displayName(s: RepoScan, scans: RepoScan[]): string {
+    const duplicates = scans.filter(other => other.name === s.name);
+    return duplicates.length > 1 ? `${s.name} (${s.root})` : s.name;
+}
+
 function printTable(scans: RepoScan[]) {
     const head = ['repo', 'screenshots', 'diagrams', 'videos', 'pages', 'features', 'gaps'];
     const rows = scans.map(s => {
@@ -176,7 +182,7 @@ function printTable(scans: RepoScan[]) {
         const cell = (v: string) => `${ICON[v] ?? '?'} ${v}`;
         const errs = s.audit.gaps.filter(g => g.severity === 'error').length;
         const warns = s.audit.gaps.filter(g => g.severity === 'warn').length;
-        return [s.name, cell(e.screenshots), cell(e.diagrams), cell(e.videos), cell(e.pages),
+        return [displayName(s, scans), cell(e.screenshots), cell(e.diagrams), cell(e.videos), cell(e.pages),
             featuresCoverageCell(c), `${errs}E ${warns}W`];
     });
     const w = head.map((h, i) => Math.max(h.length, ...rows.map(r => r[i].length)));
@@ -186,9 +192,10 @@ function printTable(scans: RepoScan[]) {
     rows.forEach(r => console.log(line(r)));
 }
 
-function printGaps(s: RepoScan) {
-    if (!s.audit.gaps.length) { console.log(`\n${s.name}: no gaps`); return; }
-    console.log(`\n${s.name}`);
+function printGaps(s: RepoScan, scans: RepoScan[]) {
+    const label = displayName(s, scans);
+    if (!s.audit.gaps.length) { console.log(`\n${label}: no gaps`); return; }
+    console.log(`\n${label}`);
     for (const g of s.audit.gaps) console.log(`  ${g.severity.padEnd(5)} ${g.code.padEnd(24)} ${g.message}`);
 }
 
@@ -301,11 +308,11 @@ function main(argv: string[]) {
         scans.push(scan(d));
     }
     if (flags.has('--json')) {
-        console.log(JSON.stringify(scans.map(s => ({ repo: s.name, ...s.audit })), null, 2));
+        console.log(JSON.stringify(scans.map(s => ({ repo: s.name, root: s.root, ...s.audit })), null, 2));
         return;
     }
     printTable(scans);
-    scans.forEach(printGaps);
+    scans.forEach(s => printGaps(s, scans));
     if (scans.some(s => s.audit.gaps.some(g => g.severity === 'error'))) process.exitCode = 1;
 }
 

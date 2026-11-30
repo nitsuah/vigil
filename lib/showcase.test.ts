@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+    auditRowLabel,
     auditShowcase,
     classifyElements,
     detectShowcaseFiles,
@@ -520,6 +521,35 @@ describe('Pages folder from the upload-pages-artifact step', () => {
         expect(repoNameFromRemote('ssh://git@github.com/nitsuah/stash.git/')).toBe('stash');
         expect(repoNameFromRemote('C:\\Users\\me\\code\\vigil')).toBe('vigil');
         expect(repoNameFromRemote('')).toBeNull();
+    });
+});
+
+describe('auditRowLabel', () => {
+    it('uses manifest product when present and non-empty', () => {
+        expect(auditRowLabel({ product: 'vigil' }, 'target')).toBe('vigil');
+        expect(auditRowLabel({ product: ' vhs ' }, 'x')).toBe('vhs');
+    });
+
+    it('removes control characters from either source', () => {
+        const esc = String.fromCharCode(27);
+        expect(auditRowLabel({ product: `${esc}vigil\n` }, 'x')).toBe('vigil');
+        expect(auditRowLabel({ product: esc }, `ap${esc}p`)).toBe('app');
+    });
+
+    it('falls back to directory name when manifest is null', () => {
+        expect(auditRowLabel(null, 'target')).toBe('target');
+    });
+
+    it('falls back to directory name when product is missing', () => {
+        expect(auditRowLabel({}, 'app')).toBe('app');
+    });
+
+    it('falls back to directory name when product is whitespace', () => {
+        expect(auditRowLabel({ product: '  ' }, 'app')).toBe('app');
+    });
+
+    it('falls back to directory name when product is not a string', () => {
+        expect(auditRowLabel({ product: 42 as unknown }, 'app')).toBe('app');
     });
 });
 

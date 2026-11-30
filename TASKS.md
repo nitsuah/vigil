@@ -99,7 +99,7 @@ _None open. The rate-limiter identity item is under Done._
 
 - [ ] Showcase audit fixes from the first full /promo run (2026-10-08).
   - Priority: P3
-  - Context: the coverage column counts `"visual": "none"` exemptions as covered (vigil read 180/201; the real figure is 36/57). Run against a mounted worktree, the CLI sees no git history (`.git` is a pointer to a host path), so it can't check spot staleness, and it labels the repo `target`. Partial: the features column now reads with visual / visual features +N exempt (#602).
+  - Context: the coverage column counts `"visual": "none"` exemptions as covered (vigil read 180/201; the real figure is 36/57). Run against a mounted worktree, the CLI sees no git history (`.git` is a pointer to a host path), so it can't check spot staleness, and it labels the repo `target`. Partial: the row label now comes from spots.json product (#603). Also: the features column now reads with visual / visual features +N exempt (#602).
   - Acceptance Criteria: the table shows `with visual / visual features` plus the exempt count; `audit` accepts `--features-changed <date>` (or reads it from the main checkout); the row label comes from `spots.json` `product`.
 
 - [ ] Per-user API tokens for MCP / `/api/context`.
