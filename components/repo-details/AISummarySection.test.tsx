@@ -15,9 +15,9 @@ describe('AISummarySection', () => {
     expect(screen.getByText('No AI summary generated yet.')).toBeTruthy();
   });
 
-  it('hides the dangling end of an older cut-off summary and says the date is unknown', () => {
+  it('does not display a legacy summary with an unfinished trailing clause', () => {
     render(<AISummarySection aiSummary="A portfolio site. It is built with Next.js," />);
-    expect(screen.getByText('A portfolio site.')).toBeTruthy();
-    expect(screen.getByText('Generation date not recorded')).toBeTruthy();
+    expect(screen.getByText('No AI summary generated yet.')).toBeTruthy();
+    expect(screen.queryByText('A portfolio site.')).toBeNull();
   });
 });
