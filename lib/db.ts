@@ -153,6 +153,7 @@ export interface Repo {
     testing_status: string | null;
     coverage_score: number | null;
     ai_summary: string | null;
+    ai_summary_generated_at: string | null;
     last_commit_date: string | null;
     open_prs: number;
     prs_ready_count: number;
