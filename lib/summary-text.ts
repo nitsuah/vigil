@@ -20,5 +20,7 @@ export function finishedSummary(text: string): string | null {
     const closes = canClose && (rest === '' || /^\s+(?:It|Its|This|These|The|They)\b/.test(rest));
     if (!abbreviation || closes) end = match.index + match[0].length;
   }
-  return end > 0 ? trimmed.slice(0, end) : null;
+  // A partial tail means the provider stopped mid-generation. Reject the whole
+  // response rather than saving an apparently complete but truncated summary.
+  return end === trimmed.length ? trimmed : null;
 }
