@@ -275,7 +275,7 @@ function main(argv: string[]) {
         const i = rest.indexOf(n);
         return i >= 0 ? [i + 1] : [];
     }).filter(i => i > 0));
-    let dirs = rest.filter((a, i) => !a.startsWith('--') && !valueIdx.has(i) && !['--root', '--scope', '--product', '--features-changed'].some(n => rest.some(v => v.startsWith(`${n}=`)) && a === rest.find(v => v.startsWith(`${n}=`))?.slice(n.length + 1)));
+    let dirs = rest.filter((a, i) => !a.startsWith('--') && !valueIdx.has(i));
 
     if (cmd === 'apply') {
         if (dirs.length !== 1) throw new Error('apply takes exactly one repo directory');
