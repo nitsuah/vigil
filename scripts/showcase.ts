@@ -271,8 +271,11 @@ function main(argv: string[]) {
         const i = rest.indexOf(name);
         return i >= 0 ? rest[i + 1] : undefined;
     };
-    const valueIdx = new Set(['--root', '--scope', '--product', '--features-changed'].map(n => rest.indexOf(n) + 1).filter(i => i > 0));
-    let dirs = rest.filter((a, i) => !a.startsWith('--') && !valueIdx.has(i));
+    const valueIdx = new Set(['--root', '--scope', '--product', '--features-changed'].flatMap(n => {
+        const i = rest.indexOf(n);
+        return i >= 0 ? [i + 1] : [];
+    }).filter(i => i > 0));
+    let dirs = rest.filter((a, i) => !a.startsWith('--') && !valueIdx.has(i) && !['--root', '--scope', '--product', '--features-changed'].some(n => rest.some(v => v.startsWith(`${n}=`)) && a === rest.find(v => v.startsWith(`${n}=`))?.slice(n.length + 1)));
 
     if (cmd === 'apply') {
         if (dirs.length !== 1) throw new Error('apply takes exactly one repo directory');
