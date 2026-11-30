@@ -224,6 +224,7 @@ describe('Generate Summary API', () => {
     const response = await POST(request, { params: Promise.resolve({ name: 'repo' }) });
 
     expect(response.status).toBe(502);
+    // A rejected generation must not write either the summary or its freshness timestamp.
     expect(mockDb).not.toHaveBeenCalled();
   });
 });
