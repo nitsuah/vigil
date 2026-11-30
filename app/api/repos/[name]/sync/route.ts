@@ -12,6 +12,8 @@ export async function POST(
     request: NextRequest,
     props: { params: Promise<{ name: string }> }
 ) {
+    // For the failure log: which repo and step this request was for.
+    let target = 'unknown repo';
     try {
         const session = await auth();
         if (!session?.user) {
@@ -37,6 +39,7 @@ export async function POST(
             return NextResponse.json({ error: 'Invalid step' }, { status: 400 });
         }
         const step = (requested ?? undefined) as HealthStep | undefined;
+        target = `${repoName} (step: ${step ?? 'all'})`;
 
         // Fetch GitHub user
         const { createOctokitClient } = await import('@/lib/githubClient');
@@ -79,7 +82,7 @@ export async function POST(
         const [updatedRepo] = await db`SELECT * FROM repos WHERE name = ${repoName} LIMIT 1`;
         return NextResponse.json({ success: true, updatedRepo: normalizeRepoRow(updatedRepo) });
     } catch (error: unknown) {
-        logger.warn('Error syncing repo:', error);
+        logger.warn(`Error syncing ${target}:`, error);
         return NextResponse.json({ error: 'Failed to sync repository' }, { status: 500 });
     }
 }

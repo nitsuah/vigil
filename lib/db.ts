@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 import { SCHEMA_MIGRATIONS } from './schema-migrations';
 import logger from './log';
@@ -15,11 +16,27 @@ export function getNeonClient() {
 
 let schemaEnsured = false;
 
-/** Runs one migration statement, ignoring duplicate column/table/object errors. */
-export function wrapBenignDuplicates(statement: string): string {
+/** Identifies this build's migration list; any edit to it changes the version. */
+export const SCHEMA_VERSION = createHash('sha256')
+    .update(JSON.stringify(SCHEMA_MIGRATIONS))
+    .digest('hex')
+    .slice(0, 16);
+
+const SCHEMA_VERSION_TABLE = 'vigil_schema_versions';
+// Arbitrary constant: the advisory lock every migrating request takes.
+const SCHEMA_LOCK_KEY = 727_274_001;
+const MIGRATION_ATTEMPTS = 3;
+
+/**
+ * Runs one migration statement, ignoring duplicate column/table/object errors.
+ * It does nothing once `version` is recorded, so a request that waited on the
+ * migration lock doesn't repeat the DDL the lock holder just committed.
+ */
+export function wrapMigration(statement: string, version: string): string {
     return (
-        `DO $vigil_mig$ BEGIN EXECUTE $vigil_stmt$${statement}$vigil_stmt$; ` +
-        'EXCEPTION WHEN duplicate_column OR duplicate_table OR duplicate_object THEN NULL; END $vigil_mig$'
+        `DO $vigil_mig$ BEGIN IF EXISTS (SELECT 1 FROM ${SCHEMA_VERSION_TABLE} WHERE version = '${version}') THEN RETURN; END IF; ` +
+        `BEGIN EXECUTE $vigil_stmt$${statement}$vigil_stmt$; ` +
+        'EXCEPTION WHEN duplicate_column OR duplicate_table OR duplicate_object THEN NULL; END; END $vigil_mig$'
     );
 }
 
@@ -54,43 +71,60 @@ export async function withQueryTimeout<T>(promise: Promise<T>, label: string): P
     }
 }
 
+async function isSchemaCurrent(db: ReturnType<typeof getNeonClient>): Promise<boolean> {
+    try {
+        const rows = await withQueryTimeout(
+            db.query(`SELECT 1 FROM ${SCHEMA_VERSION_TABLE} WHERE version = $1`, [SCHEMA_VERSION]),
+            'schema version check',
+        );
+        return (rows as unknown[]).length > 0;
+    } catch (error) {
+        // 42P01 = undefined_table: no migration has recorded a version yet.
+        if ((error as { code?: string }).code === '42P01') return false;
+        throw error;
+    }
+}
+
+/** One transaction (one subrequest). The advisory lock lets only one migration run at a time. */
+function applyMigrations(db: ReturnType<typeof getNeonClient>) {
+    return db.transaction([
+        db.query(`SELECT pg_advisory_xact_lock(${SCHEMA_LOCK_KEY})`),
+        db.query(
+            `CREATE TABLE IF NOT EXISTS ${SCHEMA_VERSION_TABLE} (version TEXT PRIMARY KEY, applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW())`,
+        ),
+        ...SCHEMA_MIGRATIONS.map((statement) => db.query(wrapMigration(statement, SCHEMA_VERSION))),
+        db.query(`INSERT INTO ${SCHEMA_VERSION_TABLE} (version) VALUES ($1) ON CONFLICT DO NOTHING`, [SCHEMA_VERSION]),
+    ]);
+}
+
 /**
  * Applies SCHEMA_MIGRATIONS so the live database self-heals when code starts
  * relying on columns/indexes that haven't been added to production yet.
- * Cached per warm serverless instance - subsequent calls are no-ops.
+ *
+ * A new isolate normally costs one SELECT: DDL runs only when this build's
+ * SCHEMA_VERSION isn't recorded. Replaying every ALTER TABLE per isolate took
+ * exclusive locks on request paths and deadlocked concurrent requests, and the
+ * old statement-by-statement fallback could run past the Workers subrequest limit.
+ *
+ * Only the boolean is shared between requests. Don't share the in-flight
+ * promise: Workers cancels a request that awaits another request's I/O.
  */
 export async function ensureSchema(db: ReturnType<typeof getNeonClient>): Promise<void> {
     if (schemaEnsured) return;
-
-    // Fast path: send every migration in one HTTP round trip. Cloudflare
-    // Workers caps subrequests per invocation (50 on Workers Free), and one
-    // request per statement blew through that on the first request to each
-    // new isolate. Each statement runs in its own DO block that swallows the
-    // same benign duplicate errors as the loop below (the exception block is
-    // a savepoint, so only that statement is skipped). Any other failure
-    // falls back to the per-statement loop, which reports the real error.
-    try {
-        await withQueryTimeout(
-            db.transaction(SCHEMA_MIGRATIONS.map((statement) => db.query(wrapBenignDuplicates(statement)))),
-            'schema migration batch',
-        );
+    if (await isSchemaCurrent(db)) {
         schemaEnsured = true;
         return;
-    } catch (error) {
-        logger.warn('Batched schema migration failed; retrying statement by statement:', (error as Error).message);
     }
 
-    for (const statement of SCHEMA_MIGRATIONS) {
+    for (let attempt = 1; ; attempt++) {
         try {
-            await withQueryTimeout(db.query(statement), 'schema migration');
+            await withQueryTimeout(applyMigrations(db), 'schema migration');
+            break;
         } catch (error) {
-            const err = error as Error & { code?: string };
-            // 42701 = duplicate_column, 42P07 = duplicate_table, 42710 = duplicate_object
-            // These are expected on idempotent re-runs; all other errors are real failures.
-            const benign = err.code === '42701' || err.code === '42P07' || err.code === '42710';
-            if (!benign) {
-                throw err;
-            }
+            // 40P01 = deadlock_detected: DDL can still collide with live traffic
+            // the one time a new version is applied. Postgres rolled it all back.
+            if ((error as { code?: string }).code !== '40P01' || attempt >= MIGRATION_ATTEMPTS) throw error;
+            logger.warn(`Schema migration deadlocked; retrying (attempt ${attempt + 1} of ${MIGRATION_ATTEMPTS})`);
         }
     }
 

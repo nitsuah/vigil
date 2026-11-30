@@ -1,8 +1,9 @@
 // Custom hooks for repository actions
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Repo, BestPractice } from '@/types/repo';
 import { HEALTH_STEPS } from '@/lib/sync-batch';
+import { createKeyedSerialQueue } from '@/lib/keyed-serial-queue';
 
 interface FilePreview {
   path: string;
@@ -22,6 +23,7 @@ export function useRepoActions(
   const [addingRepo, setAddingRepo] = useState(false);
   const [fixingDoc, setFixingDoc] = useState(false);
   const [syncingRepo, setSyncingRepo] = useState<string | null>(null);
+  const syncQueue = useRef(createKeyedSerialQueue());
   const [generatingSummary, setGeneratingSummary] = useState<string | null>(null);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [previewFiles, setPreviewFiles] = useState<FilePreview[]>([]);
@@ -477,12 +479,14 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
     }
   };
 
-  const handleSyncSingleRepo = async (repoName: string, onSuccess?: () => void) => {
+  const syncSingleRepo = async (repoName: string, onSuccess?: () => void) => {
+    let currentStep = '';
     try {
       setSyncingRepo(repoName);
       // One request per step: a whole repo doesn't fit in one Workers invocation.
       let res!: Response;
       for (const step of HEALTH_STEPS) {
+        currentStep = step;
         res = await fetch(`/api/repos/${repoName}/sync?step=${step}`, { method: 'POST' });
         if (!res.ok) break;
       }
@@ -497,15 +501,28 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
         onSuccess?.();
         setToastMessage(`Successfully synced ${repoName}!`);
       } else {
-        const err = await res.json();
-        setToastMessage(`Failed to sync: ${err.error}`);
+        // A request the Worker cancels answers with an HTML error page, not JSON.
+        const err = await res.json().catch(() => null);
+        const reason = err?.error ?? `server error ${res.status}`;
+        console.error(`Failed to sync ${repoName} (${currentStep} step): ${res.status} ${reason}`);
+        setToastMessage(`Failed to sync ${repoName} (${currentStep} step): ${reason}`);
       }
     } catch (error) {
-      console.error('Failed to sync repo:', error);
-      setToastMessage('Failed to sync repo');
+      console.error(`Failed to sync ${repoName} (${currentStep} step):`, error);
+      setToastMessage(`Failed to sync ${repoName} (${currentStep} step)`);
     } finally {
       setSyncingRepo(null);
     }
+  };
+
+  const handleSyncSingleRepo = (repoName: string, onSuccess?: () => void): Promise<void> => {
+    const queue = syncQueue.current;
+    if (queue.has(repoName)) {
+      setToastMessage(`${repoName} is already syncing or queued.`);
+    } else if (queue.isBusy()) {
+      setToastMessage(`${repoName} will sync after the one in progress.`);
+    }
+    return queue.add(repoName, () => syncSingleRepo(repoName, onSuccess));
   };
 
   const confirmPRCreation = async (selectedFiles: FilePreview[]) => {
