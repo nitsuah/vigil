@@ -87,7 +87,9 @@ export function repoNameFromRemote(url: string): string | null {
 /** Audit row label: the manifest's product when it has one, else the directory name (a clone mounted at /target or /app has a useless one). */
 export function auditRowLabel(manifest: { product?: unknown } | null, dirName: string): string {
     const p = manifest?.product;
-    return typeof p === 'string' && p.trim() ? p.trim() : dirName;
+    // Both come from the audited repo and are printed to a terminal: drop control characters.
+    const clean = (s: string) => s.replace(/\p{Cc}/gu, '').trim();
+    return (typeof p === 'string' && clean(p)) || clean(dirName);
 }
 
 /**

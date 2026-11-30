@@ -530,6 +530,12 @@ describe('auditRowLabel', () => {
         expect(auditRowLabel({ product: ' vhs ' }, 'x')).toBe('vhs');
     });
 
+    it('removes control characters from either source', () => {
+        const esc = String.fromCharCode(27);
+        expect(auditRowLabel({ product: `${esc}vigil\n` }, 'x')).toBe('vigil');
+        expect(auditRowLabel({ product: esc }, `ap${esc}p`)).toBe('app');
+    });
+
     it('falls back to directory name when manifest is null', () => {
         expect(auditRowLabel(null, 'target')).toBe('target');
     });
