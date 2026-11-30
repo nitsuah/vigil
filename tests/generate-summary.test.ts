@@ -171,6 +171,8 @@ describe('Generate Summary API', () => {
     expect(data.success).toBe(true);
     expect(data.summary).toBe('This is a test repository for unit testing.');
     expect(data.generatedAt).toBe('2026-11-28T00:00:00.000Z');
+    expect(mockDb.mock.calls[0][0].join(' ')).toContain('ai_summary_generated_at = ');
+    expect(mockDb.mock.calls[0][0].join(' ')).toContain('NOW()');
     expect(mockGenerateRepoSummary).toHaveBeenCalledWith('repo', {
       'README.md': '# Test Repo\n\nA test repository',
     });
