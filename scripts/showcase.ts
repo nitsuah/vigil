@@ -17,6 +17,7 @@ import path from 'node:path';
 import { assertParentInside, ensureDirInside, readFileInside, writeAtomic } from '../lib/atomic-write';
 import { detectVisualDocs, findVisualAssets, visualAutomation } from '../lib/visual-docs';
 import {
+    auditRowLabel,
     auditShowcase,
     classifyElements,
     detectShowcaseFiles,
@@ -156,7 +157,7 @@ function scan(root: string): RepoScan {
         brandWorkflows,
         notes,
     });
-    return { name: path.basename(path.resolve(root)), root, fileList, featuresPath, audit, manifest, screenshots, pagesDirs };
+    return { name: auditRowLabel(manifest, path.basename(path.resolve(root))), root, fileList, featuresPath, audit, manifest, screenshots, pagesDirs };
 }
 
 /** Repo names from the "Tracked" table in stash's scope.md (first column). */
