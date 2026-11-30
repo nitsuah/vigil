@@ -525,7 +525,7 @@ describe('Pages folder from the upload-pages-artifact step', () => {
 
 describe('resolveFeaturesChanged', () => {
     it('returns git value when flag is undefined', () => {
-        expect(resolveFeaturesChanged(undefined, '2026-10-01T00:00:00Z')).toBe('2026-10-01T00:00:00Z');
+        expect(resolveFeaturesChanged(undefined, '2026-10-01T00:00:00Z')).toBe('2026-10-01');
     });
 
     it('returns null when flag is undefined and git value is null', () => {
