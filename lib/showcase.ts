@@ -517,6 +517,13 @@ export function auditShowcase(input: ShowcaseAuditInput): ShowcaseAudit {
     return { elements, coverage: { features: total, withVisual, exempt }, brandAutomation, gaps };
 }
 
+/** Features column of the audit table: features with a visual over features that need one, plus the exempt count. */
+export function featuresCoverageCell(c: { features: number; withVisual: number; exempt: number }): string {
+    if (c.features === 0) return '-';
+    const base = `${c.withVisual}/${c.features - c.exempt}`;
+    return c.exempt > 0 ? `${base} +${c.exempt} exempt` : base;
+}
+
 /**
  * Leading git arguments for read-only inspection of a checkout the operator
  * pointed us at. Git's ownership check stays on: a checkout owned by another
