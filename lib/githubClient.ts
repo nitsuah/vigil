@@ -9,6 +9,10 @@ import logger from './log';
 // sync stops with the reset time (lib/rate-limit-headers.ts).
 const MyOctokit = Octokit.plugin(retry);
 
+// The retry plugin's default exclusions plus 429: a rate limit must fail at once,
+// not after three backed-off retries.
+const DO_NOT_RETRY = [400, 401, 403, 404, 410, 422, 429, 451];
+
 // Statuses the sync expects while probing: unchanged (ETag), missing files, and
 // features a repo or plan doesn't offer.
 const EXPECTED_PROBE_STATUS = / - (304|403|404) /;
@@ -29,5 +33,5 @@ export const githubLog = {
  * @returns Configured Octokit instance
  */
 export function createOctokitClient(token: string) {
-    return new MyOctokit({ auth: token, log: githubLog });
+    return new MyOctokit({ auth: token, log: githubLog, retry: { doNotRetry: DO_NOT_RETRY } });
 }

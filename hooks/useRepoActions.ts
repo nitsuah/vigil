@@ -480,13 +480,13 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
   };
 
   const syncSingleRepo = async (repoName: string, onSuccess?: () => void) => {
+    let currentStep = '';
     try {
       setSyncingRepo(repoName);
       // One request per step: a whole repo doesn't fit in one Workers invocation.
       let res!: Response;
-      let failedStep = '';
       for (const step of HEALTH_STEPS) {
-        failedStep = step;
+        currentStep = step;
         res = await fetch(`/api/repos/${repoName}/sync?step=${step}`, { method: 'POST' });
         if (!res.ok) break;
       }
@@ -504,12 +504,12 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
         // A request the Worker cancels answers with an HTML error page, not JSON.
         const err = await res.json().catch(() => null);
         const reason = err?.error ?? `server error ${res.status}`;
-        console.error(`Failed to sync ${repoName} (${failedStep} step): ${res.status} ${reason}`);
-        setToastMessage(`Failed to sync ${repoName} (${failedStep} step): ${reason}`);
+        console.error(`Failed to sync ${repoName} (${currentStep} step): ${res.status} ${reason}`);
+        setToastMessage(`Failed to sync ${repoName} (${currentStep} step): ${reason}`);
       }
     } catch (error) {
-      console.error('Failed to sync repo:', error);
-      setToastMessage('Failed to sync repo');
+      console.error(`Failed to sync ${repoName} (${currentStep} step):`, error);
+      setToastMessage(`Failed to sync ${repoName} (${currentStep} step)`);
     } finally {
       setSyncingRepo(null);
     }
