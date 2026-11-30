@@ -86,7 +86,7 @@ export function repoNameFromRemote(url: string): string | null {
 
 /** The last FEATURES.md change date: an explicit --features-changed value (YYYY-MM-DD) wins over the git lookup. */
 export function resolveFeaturesChanged(flag: string | undefined, fromGit: string | null): string | null {
-    if (flag === undefined) return fromGit;
+    if (flag === undefined) return fromGit?.slice(0, 10) ?? null;
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(flag);
     const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
     if (!m || !d || d.toISOString().slice(0, 10) !== flag) {
