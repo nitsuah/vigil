@@ -84,6 +84,17 @@ export function repoNameFromRemote(url: string): string | null {
     return m ? m[1] : null;
 }
 
+/** The last FEATURES.md change date: an explicit --features-changed value (YYYY-MM-DD) wins over the git lookup. */
+export function resolveFeaturesChanged(flag: string | undefined, fromGit: string | null): string | null {
+    if (flag === undefined) return fromGit?.slice(0, 10) ?? null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(flag);
+    const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    if (!m || !d || d.toISOString().slice(0, 10) !== flag) {
+        throw new Error('--features-changed needs a date like 2026-10-08');
+    }
+    return flag;
+}
+
 /** Audit row label: the manifest's product when it has one, else the directory name (a clone mounted at /target or /app has a useless one). */
 export function auditRowLabel(manifest: { product?: unknown } | null, dirName: string): string {
     const p = manifest?.product;

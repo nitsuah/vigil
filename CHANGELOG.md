@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Showcase audit: `--features-changed YYYY-MM-DD` overrides the git lookup, so spot staleness can be checked against a mounted worktree with no history (#604).
 - Showcase audit: each row is labelled from `promo/spots.json` `product`, falling back to the directory name (#603).
 - Showcase audit: the features column shows features with a visual over features that need one, plus the exempt count (#602).
 - CI: nightly journeys use the shared kit revision that runs tests and issue filing in separate jobs (nitsuah/.github#466). The bot publishing step fails on real git errors and refuses executable files.
