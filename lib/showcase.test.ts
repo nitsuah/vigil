@@ -13,6 +13,7 @@ import {
     unresolvedPagesUploads,
     parseFeatures,
     repoNameFromRemote,
+    resolveFeaturesChanged,
     scaffoldSpots,
     type SpotsManifest,
 } from './showcase';
@@ -519,5 +520,39 @@ describe('Pages folder from the upload-pages-artifact step', () => {
         expect(repoNameFromRemote('ssh://git@github.com/nitsuah/stash.git/')).toBe('stash');
         expect(repoNameFromRemote('C:\\Users\\me\\code\\vigil')).toBe('vigil');
         expect(repoNameFromRemote('')).toBeNull();
+    });
+});
+
+describe('resolveFeaturesChanged', () => {
+    it('returns git value when flag is undefined', () => {
+        expect(resolveFeaturesChanged(undefined, '2026-10-01T00:00:00Z')).toBe('2026-10-01T00:00:00Z');
+    });
+
+    it('returns null when flag is undefined and git value is null', () => {
+        expect(resolveFeaturesChanged(undefined, null)).toBeNull();
+    });
+
+    it('returns flag value when provided and git value exists', () => {
+        expect(resolveFeaturesChanged('2026-10-08', '2026-01-01T00:00:00Z')).toBe('2026-10-08');
+    });
+
+    it('returns flag value when provided and git value is null', () => {
+        expect(resolveFeaturesChanged('2026-10-08', null)).toBe('2026-10-08');
+    });
+
+    it('throws on invalid month', () => {
+        expect(() => resolveFeaturesChanged('2026-13-01', null)).toThrow(/--features-changed/);
+    });
+
+    it('throws on invalid day', () => {
+        expect(() => resolveFeaturesChanged('2026-02-30', null)).toThrow(/--features-changed/);
+    });
+
+    it('throws on wrong format (slashes)', () => {
+        expect(() => resolveFeaturesChanged('10/08/2026', null)).toThrow(/--features-changed/);
+    });
+
+    it('throws on empty string', () => {
+        expect(() => resolveFeaturesChanged('', null)).toThrow(/--features-changed/);
     });
 });

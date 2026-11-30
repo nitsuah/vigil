@@ -30,6 +30,7 @@ import {
     unresolvedPagesUploads,
     parseFeatures,
     repoNameFromRemote,
+    resolveFeaturesChanged,
     scaffoldSpots,
     SPOTS_MANIFEST,
     type ShowcaseAudit,
@@ -99,7 +100,7 @@ interface RepoScan {
     pagesDirs: string[];
 }
 
-function scan(root: string): RepoScan {
+function scan(root: string, featuresChangedFlag?: string): RepoScan {
     const fileList = listFiles(root);
     const readme = read(root, 'README.md');
     const vd = detectVisualDocs(fileList, readme);
@@ -140,7 +141,7 @@ function scan(root: string): RepoScan {
         files,
         manifest,
     });
-    const featuresChanged = featuresPath ? gitDate(root, featuresPath) : null;
+    const featuresChanged = resolveFeaturesChanged(featuresChangedFlag, featuresPath ? gitDate(root, featuresPath) : null);
     if (featuresPath && !featuresChanged && manifest?.spots.some(s => s.rendered)) {
         notes.push({ code: 'spot-stale-unchecked', message: "No git history available, so spots weren't checked against the last FEATURES.md change." });
     }
@@ -270,7 +271,7 @@ function main(argv: string[]) {
         const i = rest.indexOf(name);
         return i >= 0 ? rest[i + 1] : undefined;
     };
-    const valueIdx = new Set(['--root', '--scope', '--product'].map(n => rest.indexOf(n) + 1).filter(i => i > 0));
+    const valueIdx = new Set(['--root', '--scope', '--product', '--features-changed'].map(n => rest.indexOf(n) + 1).filter(i => i > 0));
     let dirs = rest.filter((a, i) => !a.startsWith('--') && !valueIdx.has(i));
 
     if (cmd === 'apply') {
@@ -282,12 +283,18 @@ function main(argv: string[]) {
         return;
     }
     if (cmd !== 'audit') {
-        console.log('usage: showcase audit [dir...] [--root DIR --scope scope.md] [--json]\n       showcase apply <dir> [--dry-run] [--product NAME]');
+        console.log('usage: showcase audit [dir...] [--root DIR --scope scope.md] [--features-changed YYYY-MM-DD] [--json]\n       showcase apply <dir> [--dry-run] [--product NAME]');
         process.exitCode = cmd ? 1 : 0;
         return;
     }
     const root = opt('--root');
     const scope = opt('--scope');
+    const featuresChangedFlag = opt('--features-changed');
+    if (rest.some(a => a === '--features-changed' || a.startsWith('--features-changed='))) {
+        if (!featuresChangedFlag || featuresChangedFlag.startsWith('-')) {
+            throw new Error('--features-changed needs a date like 2026-10-08');
+        }
+    }
     if (scope) dirs = [...dirs, ...scopeRepos(scope).map(n => path.join(root ?? path.dirname(scope), n))];
     if (!dirs.length) dirs = ['.'];
     const scans: RepoScan[] = [];
@@ -297,7 +304,7 @@ function main(argv: string[]) {
             process.exitCode = 1; // a passing audit must mean every requested repo was checked
             continue;
         }
-        scans.push(scan(d));
+        scans.push(scan(d, featuresChangedFlag));
     }
     if (flags.has('--json')) {
         console.log(JSON.stringify(scans.map(s => ({ repo: s.name, ...s.audit })), null, 2));

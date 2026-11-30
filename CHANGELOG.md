@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Showcase audit: `--features-changed YYYY-MM-DD` overrides the git lookup, so spot staleness can be checked against a mounted worktree with no history (#604).
 - CI: nightly journeys use the shared kit revision that runs tests and issue filing in separate jobs (nitsuah/.github#466). The bot publishing step fails on real git errors and refuses executable files.
 - Fix: sync and repo-details failures on Cloudflare Workers. Schema migrations run once per schema version behind a database lock instead of on every new isolate (concurrent requests deadlocked); the GitHub throttling plugin, whose queues were shared across requests, is removed, so a rate-limited request now fails instead of waiting up to 60s and retrying once; single-repo syncs run one at a time and report the failed step when the server returns an HTML error page.
 - Logging: logged errors now include their message and code, sync and repo-details failures name the repo, expected GitHub 304/403/404 probes and per-request sign-in lines are debug-only.

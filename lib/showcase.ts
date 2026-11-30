@@ -84,6 +84,17 @@ export function repoNameFromRemote(url: string): string | null {
     return m ? m[1] : null;
 }
 
+/** The last FEATURES.md change date: an explicit --features-changed value (YYYY-MM-DD) wins over the git lookup. */
+export function resolveFeaturesChanged(flag: string | undefined, fromGit: string | null): string | null {
+    if (flag === undefined) return fromGit;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(flag);
+    const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    if (!m || !d || d.toISOString().slice(0, 10) !== flag) {
+        throw new Error('--features-changed needs a date like 2026-10-08');
+    }
+    return flag;
+}
+
 /**
  * Pages HTML: the fixed folders (site/, pages/, showcase/, docs/...), plus
  * `<dir>/index.html` for each directory a workflow uploads to Pages. `deep`
