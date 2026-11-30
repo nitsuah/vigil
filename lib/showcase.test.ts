@@ -4,6 +4,7 @@ import {
     classifyElements,
     detectShowcaseFiles,
     findPagesHtml,
+    featuresCoverageCell,
     hasExpandKit,
     injectExpandKit,
     isBrandWorkflow,
@@ -519,5 +520,17 @@ describe('Pages folder from the upload-pages-artifact step', () => {
         expect(repoNameFromRemote('ssh://git@github.com/nitsuah/stash.git/')).toBe('stash');
         expect(repoNameFromRemote('C:\\Users\\me\\code\\vigil')).toBe('vigil');
         expect(repoNameFromRemote('')).toBeNull();
+    });
+});
+
+describe('featuresCoverageCell', () => {
+    it('returns dash for zero features', () => {
+        expect(featuresCoverageCell({ features: 0, withVisual: 0, exempt: 0 })).toBe('-');
+    });
+    it('shows withVisual over features for no exempt', () => {
+        expect(featuresCoverageCell({ features: 5, withVisual: 3, exempt: 0 })).toBe('3/5');
+    });
+    it('adds exempt suffix when exempt > 0', () => {
+        expect(featuresCoverageCell({ features: 201, withVisual: 36, exempt: 144 })).toBe('36/57 +144 exempt');
     });
 });
