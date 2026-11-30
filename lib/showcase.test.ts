@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
+    auditRowLabel,
     auditShowcase,
     classifyElements,
     detectShowcaseFiles,
     findPagesHtml,
+    featuresCoverageCell,
     hasExpandKit,
     injectExpandKit,
     isBrandWorkflow,
@@ -554,5 +556,46 @@ describe('resolveFeaturesChanged', () => {
 
     it('throws on empty string', () => {
         expect(() => resolveFeaturesChanged('', null)).toThrow(/--features-changed/);
+    });
+});
+
+describe('auditRowLabel', () => {
+    it('uses manifest product when present and non-empty', () => {
+        expect(auditRowLabel({ product: 'vigil' }, 'target')).toBe('vigil');
+        expect(auditRowLabel({ product: ' vhs ' }, 'x')).toBe('vhs');
+    });
+
+    it('removes control characters from either source', () => {
+        const esc = String.fromCharCode(27);
+        expect(auditRowLabel({ product: `${esc}vigil\n` }, 'x')).toBe('vigil');
+        expect(auditRowLabel({ product: esc }, `ap${esc}p`)).toBe('app');
+    });
+
+    it('falls back to directory name when manifest is null', () => {
+        expect(auditRowLabel(null, 'target')).toBe('target');
+    });
+
+    it('falls back to directory name when product is missing', () => {
+        expect(auditRowLabel({}, 'app')).toBe('app');
+    });
+
+    it('falls back to directory name when product is whitespace', () => {
+        expect(auditRowLabel({ product: '  ' }, 'app')).toBe('app');
+    });
+
+    it('falls back to directory name when product is not a string', () => {
+        expect(auditRowLabel({ product: 42 as unknown }, 'app')).toBe('app');
+    });
+});
+
+describe('featuresCoverageCell', () => {
+    it('returns dash for zero features', () => {
+        expect(featuresCoverageCell({ features: 0, withVisual: 0, exempt: 0 })).toBe('-');
+    });
+    it('shows withVisual over features for no exempt', () => {
+        expect(featuresCoverageCell({ features: 5, withVisual: 3, exempt: 0 })).toBe('3/5');
+    });
+    it('adds exempt suffix when exempt > 0', () => {
+        expect(featuresCoverageCell({ features: 201, withVisual: 36, exempt: 144 })).toBe('36/57 +144 exempt');
     });
 });

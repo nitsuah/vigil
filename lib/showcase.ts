@@ -95,6 +95,14 @@ export function resolveFeaturesChanged(flag: string | undefined, fromGit: string
     return flag;
 }
 
+/** Audit row label: the manifest's product when it has one, else the directory name (a clone mounted at /target or /app has a useless one). */
+export function auditRowLabel(manifest: { product?: unknown } | null, dirName: string): string {
+    const p = manifest?.product;
+    // Both come from the audited repo and are printed to a terminal: drop control characters.
+    const clean = (s: string) => s.replace(/\p{Cc}/gu, '').trim();
+    return (typeof p === 'string' && clean(p)) || clean(dirName);
+}
+
 /**
  * Pages HTML: the fixed folders (site/, pages/, showcase/, docs/...), plus
  * `<dir>/index.html` for each directory a workflow uploads to Pages. `deep`
@@ -526,6 +534,13 @@ export function auditShowcase(input: ShowcaseAuditInput): ShowcaseAudit {
     const order: Record<GapSeverity, number> = { error: 0, warn: 1, info: 2 };
     gaps.sort((a, b) => order[a.severity] - order[b.severity]);
     return { elements, coverage: { features: total, withVisual, exempt }, brandAutomation, gaps };
+}
+
+/** Features column of the audit table: features with a visual over features that need one, plus the exempt count. */
+export function featuresCoverageCell(c: { features: number; withVisual: number; exempt: number }): string {
+    if (c.features === 0) return '-';
+    const base = `${c.withVisual}/${c.features - c.exempt}`;
+    return c.exempt > 0 ? `${base} +${c.exempt} exempt` : base;
 }
 
 /**
