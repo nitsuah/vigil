@@ -82,6 +82,8 @@
     "sharp": "^0.35.5",
     "minimatch": "^11.0.4",
     "glob": "^14.0.6",
+    "cross-spawn": "^7.1.0",
+    "terser": "^5.51.3",
     "@opennextjs/aws": {
       "cookie": "0.7.2"
     }
