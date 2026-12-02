@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { parseTestFile } from '@/lib/parsers/test-cases';
+
+describe('parseTestFile', () => {
+  it('counts basic test cases and skips method calls', () => {
+    const source = "it('a', f); test('b', f); it.skip('c', f); test.only('d', f);";
+    const result = parseTestFile(source);
+    expect(result.tests).toBe(4);
+    expect(result.describes).toBe(0);
+  });
+
+  it('ignores regex .test() and other method calls', () => {
+    const source = "if (/x/.test(value)) run(); pattern.test(value);";
+    const result = parseTestFile(source);
+    expect(result.tests).toBe(0);
+    expect(result.describes).toBe(0);
+  });
+
+  it('counts test.describe and test.describe.serial but not test.beforeEach', () => {
+    const source = "test.describe('s', f); test.describe.serial('p', f); test.beforeEach(f); test.use({});";
+    const result = parseTestFile(source);
+    expect(result.tests).toBe(0);
+    expect(result.describes).toBe(2);
+  });
+
+  it('counts describe and describe.skip', () => {
+    const source = "describe('s', f); describe.skip('t', f);";
+    const result = parseTestFile(source);
+    expect(result.tests).toBe(0);
+    expect(result.describes).toBe(2);
+  });
+
+  it('ignores commented-out test cases', () => {
+    const source = "// it('x', f)";
+    const result = parseTestFile(source);
+    expect(result.tests).toBe(0);
+    expect(result.describes).toBe(0);
+  });
+});
