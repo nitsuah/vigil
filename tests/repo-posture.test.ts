@@ -48,16 +48,29 @@ describe('publicPractices', () => {
 });
 
 describe('publicStandards', () => {
-    it('filters to license and codeowners in order', () => {
-        const rows = [
-            { standard_type: 'license' },
-            { standard_type: 'codeowners' },
+    it('keeps every public type in order and drops the rest', () => {
+        // Written out, not read from the module, so removing a public type fails here.
+        const publicTypes = [
+            'code_of_conduct',
+            'contributing',
+            'license',
+            'changelog',
+            'issue_template',
+            'pr_template',
+            'copilot_instructions',
+            'flow_tasks_prompt',
+            'handoff_prompt',
+            'codeowners',
+            'funding',
+        ];
+        const rows: { standard_type?: string }[] = [
+            ...publicTypes.map((standard_type) => ({ standard_type })),
             { standard_type: 'security_policy' },
             { standard_type: 'brand_new_type' },
             {},
         ];
         const result = publicStandards(rows);
-        expect(result.map((r) => r.standard_type)).toEqual(['license', 'codeowners']);
+        expect(result.map((r) => r.standard_type)).toEqual(publicTypes);
     });
 
     it('returns empty array for empty input', () => {
