@@ -26,7 +26,7 @@ export function parseTestFile(content: string): { tests: number; describes: numb
   // Match describe(), describe.skip(), describe.only(), etc.
   const describePatterns = [
     /(?<!\.\s*|[\w$])(?:test\.)?describe\s*\(/g,
-    /(?<!\.\s*|[\w$])(?:test\.)?describe\.\w+\s*\(/g,
+    /(?<!\.\s*|[\w$])(?:test\.)?describe\.(?!configure\b)\w+\s*\(/g,
   ];
 
   // Remove comments to avoid counting commented tests

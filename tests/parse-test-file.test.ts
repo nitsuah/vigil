@@ -31,6 +31,10 @@ describe('parseTestFile', () => {
     expect(result.describes).toBe(2);
   });
 
+  it('does not count test.describe.configure, which sets options and declares nothing', () => {
+    expect(parseTestFile("test.describe.configure({ mode: 'parallel' });")).toEqual({ tests: 0, describes: 0 });
+  });
+
   it('counts describe and describe.skip', () => {
     const source = "describe('s', f); describe.skip('t', f);";
     const result = parseTestFile(source);
