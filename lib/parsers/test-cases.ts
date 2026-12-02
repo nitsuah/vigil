@@ -19,14 +19,14 @@ export function parseTestFile(content: string): { tests: number; describes: numb
   // Match it(), test(), it.skip(), it.only(), test.skip(), test.only(), etc.
   // Handles: it('...', test('..., it("...", test("...
   const testPatterns = [
-    /(?<![.\w$])(?:it|test)\s*\(/g,
-    /(?<![.\w$])(?:it|test)\.(?:skip|only|todo|fails|concurrent|fixme|fail)\s*\(/g,
+    /(?<!\.\s*|[\w$])(?:it|test)\s*\(/g,
+    /(?<!\.\s*|[\w$])(?:it|test)\.(?:skip|only|each|todo|fails|concurrent|fixme|fail)\s*\(/g,
   ];
 
   // Match describe(), describe.skip(), describe.only(), etc.
   const describePatterns = [
-    /(?<![.\w$])(?:test\.)?describe\s*\(/g,
-    /(?<![.\w$])(?:test\.)?describe\.\w+\s*\(/g,
+    /(?<!\.\s*|[\w$])(?:test\.)?describe\s*\(/g,
+    /(?<!\.\s*|[\w$])(?:test\.)?describe\.\w+\s*\(/g,
   ];
 
   // Remove comments to avoid counting commented tests

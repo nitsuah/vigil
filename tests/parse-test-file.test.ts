@@ -16,6 +16,14 @@ describe('parseTestFile', () => {
     expect(result.describes).toBe(0);
   });
 
+  it('ignores method calls split by whitespace or a line break after the dot', () => {
+    expect(parseTestFile('pattern. test(value); pattern.\n  test(value);')).toEqual({ tests: 0, describes: 0 });
+  });
+
+  it('counts each .each declaration once', () => {
+    expect(parseTestFile("it.each([1])('a', f); test.each([2])('b', f);")).toEqual({ tests: 2, describes: 0 });
+  });
+
   it('counts test.describe and test.describe.serial but not test.beforeEach', () => {
     const source = "test.describe('s', f); test.describe.serial('p', f); test.beforeEach(f); test.use({});";
     const result = parseTestFile(source);
