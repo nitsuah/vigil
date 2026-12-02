@@ -22,9 +22,11 @@ describe('toPublicRepoRow', () => {
             vuln_high_count: 0,
             vuln_last_checked: '2023-01-01',
         };
+        const before = { ...input };
         const result = toPublicRepoRow(input);
         expect(result).toEqual({ id: 1, name: 'test', stars: 42 });
         expect(result.has_security_policy).toBeUndefined();
+        expect(input).toEqual(before);
     });
 });
 
