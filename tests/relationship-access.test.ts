@@ -58,4 +58,18 @@ describe('relationshipScope', () => {
 
         expect(scope.allows({ source: 'me/app', target: 'other/secret' })).toBe(false);
     });
+
+    it('passes an undefined user through, so the access check decides what a signed-out caller sees', async () => {
+        vi.mocked(getAccessibleRepoIds).mockResolvedValue(new Set());
+        const scope = await scopeFor(undefined);
+
+        expect(getAccessibleRepoIds).toHaveBeenCalledWith(db, undefined);
+        expect(scope.known).toEqual([]);
+    });
+
+    it('rejects when the access check fails, instead of returning a scope', async () => {
+        vi.mocked(getAccessibleRepoIds).mockRejectedValue(new Error('db down'));
+
+        await expect(scopeFor('user-123')).rejects.toThrow('db down');
+    });
 });
