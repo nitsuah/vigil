@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Harden visual-docs generation with read-only capture, trusted patch validation, and deterministic screenshot review evidence.
+
 > 🧭 [vigil](./README.md) · [Features](./FEATURES.md) · [Roadmap](./ROADMAP.md) · [Tasks](./TASKS.md) · **Changelog** · [Metrics](./METRICS.md) <!-- nav -->
 
 All notable changes to Vigil (formerly Overseer) will be documented in this file.
