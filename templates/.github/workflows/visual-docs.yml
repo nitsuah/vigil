@@ -33,13 +33,24 @@ jobs:
       - name: Install dependencies
         run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; fi
       - name: Capture screenshots
-        if: hashFiles('playwright.visual-docs.config.*') != '' || hashFiles('config/playwright.visual-docs.config.*') != ''
         run: |
-          npx playwright install --with-deps chromium
-          if node -e "process.exit(require('./package.json').scripts?.['capture:screenshots'] ? 0 : 1)"; then
+          set -euo pipefail
+          if [ -f package.json ] && node -e "process.exit(require('./package.json').scripts?.['capture:screenshots'] ? 0 : 1)"; then
+            npx playwright install --with-deps chromium
             npm run capture:screenshots
           else
-            npx playwright test -c "$(find . -maxdepth 3 -name 'playwright.visual-docs.config.*' -print -quit)"
+            CONFIGS="$(find . -maxdepth 3 -type f -name 'playwright.visual-docs.config.*' -not -path './.git/*' -print | LC_ALL=C sort)"
+            if [ -z "$CONFIGS" ]; then
+              echo "No screenshot capture configured; skipping."
+            elif [ "$(printf '%s\n' "$CONFIGS" | wc -l)" -gt 1 ]; then
+              echo "::error::Multiple playwright.visual-docs.config files found; keep exactly one."
+              printf '%s\n' "$CONFIGS"
+              exit 1
+            else
+              CONFIG="$(printf '%s\n' "$CONFIGS" | head -n 1)"
+              npx playwright install --with-deps chromium
+              npx playwright test -c "$CONFIG"
+            fi
           fi
         env:
           CI: true
