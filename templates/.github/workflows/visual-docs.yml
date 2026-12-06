@@ -159,10 +159,6 @@ jobs:
         with:
           branch: bot/visual-docs
           delete-branch: true
-          add-paths: |
-            docs/diagrams/
-            docs/screenshots/
-            README.md
           commit-message: 'docs: regenerate diagrams and screenshots'
           title: 'docs: regenerate diagrams and screenshots'
           body: |
