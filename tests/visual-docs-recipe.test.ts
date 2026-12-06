@@ -211,7 +211,7 @@ describe('Visual Docs Recipe PR Workflow', () => {
         path.join(templatesDir, '.github', 'workflows', 'visual-docs.yml'),
         'utf-8',
       );
-      expect(content).toContain("if: hashFiles('docs/diagrams/*.mmd') != ''");
+      expect(content).toContain("if: hashFiles('docs/diagrams/**/*.mmd') != ''");
     });
 
     it('the visual_docs fix PR adds no Playwright config or screenshot files', async () => {
