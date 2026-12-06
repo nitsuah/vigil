@@ -91,10 +91,9 @@ jobs:
       - name: Save generated patch
         run: |
           set -euo pipefail
-          for pattern in ':(glob)docs/diagrams/*.svg' ':(glob)docs/screenshots/*' ':(glob)README.md'; do
-            matched=$(git ls-files --cached --others --exclude-standard -- "$pattern")
-            if [ -n "$matched" ]; then git add -A -- "$pattern"; fi
-          done
+          if [ -d docs/screenshots ]; then git add -A -- docs/screenshots; fi
+          if [ -d docs/diagrams ]; then git add -A -- ':(glob)docs/diagrams/**/*.svg'; fi
+          if [ -f README.md ]; then git add -A -- README.md; fi
           git diff --cached --binary --no-renames > "$RUNNER_TEMP/visual-docs.patch"
       - uses: actions/upload-artifact@v4
         with:
@@ -129,25 +128,39 @@ jobs:
           PATCH: ${{ runner.temp }}/visual-docs/visual-docs.patch
         run: |
           set -euo pipefail
-          test -s "$PATCH"
+          test -f "$PATCH"
           test "$(stat -c %s "$PATCH")" -le 104857600
-          git apply --index --allow-empty --include='docs/diagrams/*.svg' --include='docs/screenshots/*' --include='README.md' "$PATCH"
-          if git diff --cached --name-only | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
-            echo "::error::path traversal in generated patch"; exit 1
+          if [ ! -s "$PATCH" ]; then
+            echo "No generated changes; skipping PR."
+            exit 0
           fi
+          git apply --index --allow-empty "$PATCH"
+          while IFS= read -r file; do
+            case "$file" in
+              README.md|docs/screenshots/*) ;;
+              docs/diagrams/*)
+                case "$file" in
+                  *.svg) ;;
+                  *) echo "::error::unexpected diagram path: $file"; exit 1 ;;
+                esac
+                ;;
+              *) echo "::error::unexpected generated path: $file"; exit 1 ;;
+            esac
+            case "$file" in
+              /*|../*|*/../*|*/..) echo "::error::path traversal: $file"; exit 1 ;;
+            esac
+          done < <(git diff --cached --name-only)
           if git diff --cached --raw | awk '$2 !~ /^(100644|000000)$/ || $3 !~ /^(100644|000000)$/' | grep -q .; then
             echo "::error::generated patch contains symlinks, executables or unsupported modes"; exit 1
           fi
-          outside=$(git diff --cached --name-only -- . ':(exclude,glob)docs/diagrams/*.svg' ':(exclude,glob)docs/screenshots/*' ':(exclude,glob)README.md')
-          if [ -n "$outside" ]; then echo "::error::unexpected generated paths: $outside"; exit 1; fi
       - name: Open or update PR
         uses: peter-evans/create-pull-request@v8
         with:
           branch: bot/visual-docs
           delete-branch: true
           add-paths: |
-            docs/diagrams/*.svg
-            docs/screenshots/*
+            docs/diagrams/**/*.svg
+            docs/screenshots/
             README.md
           commit-message: 'docs: regenerate diagrams and screenshots'
           title: 'docs: regenerate diagrams and screenshots'
