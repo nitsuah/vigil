@@ -31,7 +31,12 @@ jobs:
         with:
           node-version: '22'
       - name: Install dependencies
-        run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; fi
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          elif [ -f package.json ]; then
+            npm install --no-audit --no-fund
+          fi
       - name: Capture screenshots
         run: |
           set -euo pipefail
