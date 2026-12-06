@@ -4,7 +4,7 @@ The shared workflow runs Playwright/diagram generation in a read-only job, uploa
 
 ## Setup
 
-- Add a `capture:screenshots` npm script, or add exactly one `playwright.visual-docs.config.*` file at the repository root or under `config/`.
+- Add a `capture:screenshots` npm script, or add exactly one Playwright config such as `playwright.visual-docs.config.ts` at the repository root or under `config/`. Keep source diagrams in `docs/diagrams/` (for example, `architecture.mmd`).
 - The workflow prefers the npm script; otherwise it uses the single discovered config. Multiple configs fail explicitly rather than selecting one nondeterministically.
 - Repositories with neither a script nor a config skip screenshot capture and can still regenerate diagrams.
 - The capture job is read-only. The separate trusted job needs `contents:write` and `pull-requests:write` to open the generated PR; this workflow does not approve pull requests.
