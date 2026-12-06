@@ -44,7 +44,10 @@ describe('Visual Docs Recipe PR Workflow', () => {
       const templatePath = path.join(templatesDir, '.github', 'workflows', 'visual-docs.yml');
       const content = await fs.readFile(templatePath, 'utf-8');
       expect(content).toContain('visual-docs');
-      expect(content).toContain('playwright.visual-docs.config.ts');
+      expect(content).toContain('playwright.visual-docs.config.');
+      expect(content).toContain("'**/*.md'");
+      expect(content).toContain('paths-ignore');
+      expect(content).toContain('capture:screenshots');
       expect(content).toContain('bot/visual-docs');
       expect(content).toContain('create-pull-request');
       expect(content).toContain('docs/diagrams');
@@ -54,8 +57,9 @@ describe('Visual Docs Recipe PR Workflow', () => {
     it('should have HOWTO with setup instructions', async () => {
       const templatePath = path.join(templatesDir, 'visual-docs', 'HOWTO.md');
       const content = await fs.readFile(templatePath, 'utf-8');
-      expect(content).toContain('visual-docs');
-      expect(content).toContain('can_approve_pull_request_reviews');
+      expect(content).toMatch(/visual docs/i);
+      expect(content).toContain('capture:screenshots');
+      expect(content).toContain('trusted job');
       expect(content).toContain('architecture.mmd');
       expect(content).toContain('playwright.visual-docs.config.ts');
     });
@@ -191,12 +195,15 @@ describe('Visual Docs Recipe PR Workflow', () => {
   });
 
   describe('diagrams-only repos (no UI)', () => {
-    it('gates the screenshot step on a visual-docs Playwright config', async () => {
+    it('supports script-only capture and skips repos without a capture setup', async () => {
       const content = await fs.readFile(
         path.join(templatesDir, '.github', 'workflows', 'visual-docs.yml'),
         'utf-8',
       );
-      expect(content).toContain("if: hashFiles('playwright.visual-docs.config.ts') != ''");
+      expect(content).toContain('capture:screenshots');
+      expect(content).toContain('No screenshot capture configured; skipping.');
+      expect(content).toContain('Multiple playwright.visual-docs.config files found');
+      expect(content).not.toContain("if: hashFiles('playwright.visual-docs.config.ts') != ''");
     });
 
     it('gates the diagram step on .mmd sources', async () => {
