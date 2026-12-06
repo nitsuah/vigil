@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths-ignore:
       - 'docs/screenshots/**'
+      - 'docs/diagrams/*.svg'
+      - 'docs/diagrams/*.png'
       - 'docs/diagrams/**/*.svg'
       - 'docs/diagrams/**/*.png'
       - '**/*.md'
@@ -60,7 +62,7 @@ jobs:
         env:
           CI: true
       - name: Render diagrams
-        if: hashFiles('docs/diagrams/*.mmd') != ''
+        if: hashFiles('docs/diagrams/**/*.mmd') != ''
         run: |
           CHROME=$(command -v google-chrome || command -v chromium || true)
           if [ -n "$CHROME" ]; then
@@ -68,10 +70,9 @@ jobs:
             PUPPETEER="-p $RUNNER_TEMP/puppeteer.json"
           fi
           CONFIG=""; [ -f docs/diagrams/mermaid.config.json ] && CONFIG="-c docs/diagrams/mermaid.config.json"
-          for f in docs/diagrams/*.mmd; do
-            [ -e "$f" ] || continue
+          while IFS= read -r -d '' f; do
             npx -y @mermaid-js/mermaid-cli@12.0.0 $PUPPETEER $CONFIG -b white -i "$f" -o "${f%.mmd}.svg"
-          done
+          done < <(find docs/diagrams -type f -name '*.mmd' -print0 | sort -z)
       - name: Update README block
         if: hashFiles('scripts/visual-docs-readme.mjs') != ''
         run: node scripts/visual-docs-readme.mjs
