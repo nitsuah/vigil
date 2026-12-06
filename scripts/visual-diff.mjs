@@ -17,9 +17,17 @@ if (!beforeDir || !afterDir || !fs.existsSync(beforeDir) || !fs.existsSync(after
 }
 const imageExt = /\.(png|jpe?g|webp|svg)$/i;
 function files(dir) {
-  return fs.readdirSync(dir, { withFileTypes: true })
-    .filter((x) => x.isFile() && imageExt.test(x.name))
-    .map((x) => x.name).sort();
+  const out = [];
+  function walk(d, rel = '') {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, entry.name);
+      const r = rel ? path.join(rel, entry.name) : entry.name;
+      if (entry.isDirectory()) walk(p, r);
+      else if (entry.isFile() && imageExt.test(entry.name)) out.push(r);
+    }
+  }
+  walk(dir);
+  return out.sort();
 }
 function hash(data) { return createHash('sha256').update(data).digest('hex'); }
 function esc(s) {
