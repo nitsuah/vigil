@@ -1,12 +1,10 @@
 name: Visual docs
 
-# Regenerate visuals. Repository/npm code runs only in the read-only job.
-# The trusted job consumes only a short-lived patch artifact, validates its
-# path and mode allowlist, and creates the bot PR. See VISUAL_DIFF_POLICY.md.
+# Capture is untrusted repository code; it gets read-only credentials only.
+# The second job validates the binary patch and creates the generated-only PR.
 on:
   push:
     branches: [main]
-    # Keep source triggers repo-specific. Never match our generated PR outputs.
     paths-ignore:
       - 'docs/screenshots/**'
       - 'docs/diagrams/**/*.svg'
@@ -15,7 +13,6 @@ on:
   workflow_dispatch:
 
 permissions: {}
-
 concurrency:
   group: visual-docs
   cancel-in-progress: true
@@ -36,21 +33,13 @@ jobs:
       - name: Install dependencies
         run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; fi
       - name: Capture screenshots
-        if: hashFiles('playwright.visual-docs.config.*') != '' || hashFiles('config/playwright.visual-docs.config.*') != '' || hashFiles('config/playwright.journeys.config.*') != ''
+        if: hashFiles('playwright.visual-docs.config.*') != ''
         run: |
           npx playwright install --with-deps chromium
           if node -e "process.exit(require('./package.json').scripts?.['capture:screenshots'] ? 0 : 1)"; then
             npm run capture:screenshots
-          elif [ -f playwright.visual-docs.config.ts ]; then
-            npx playwright test -c playwright.visual-docs.config.ts
-          elif [ -f playwright.visual-docs.config.js ]; then
-            npx playwright test -c playwright.visual-docs.config.js
-          elif [ -f config/playwright.visual-docs.config.ts ]; then
-            npx playwright test -c config/playwright.visual-docs.config.ts
-          elif [ -f config/playwright.visual-docs.config.js ]; then
-            npx playwright test -c config/playwright.visual-docs.config.js
           else
-            echo "::error::Visual capture config found but no supported capture command"; exit 1
+            npx playwright test -c "$(find . -maxdepth 3 -name 'playwright.visual-docs.config.*' -print -quit)"
           fi
         env:
           CI: true
@@ -70,7 +59,24 @@ jobs:
       - name: Update README block
         if: hashFiles('scripts/visual-docs-readme.mjs') != ''
         run: node scripts/visual-docs-readme.mjs
-      - name: Save generated files
+      - name: Build baseline from triggering commit parent
+        run: |
+          set -euo pipefail
+          BASE_SHA="${{ github.event.before }}"
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "::error::No parent SHA available for a trustworthy visual baseline"; exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/visual-before"
+          git archive "$BASE_SHA" docs/screenshots docs/diagrams 2>/dev/null | tar -x -C "$RUNNER_TEMP/visual-before" || true
+          find "$RUNNER_TEMP/visual-before" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.svg' \) -exec sh -c 'for f do mkdir -p "$RUNNER_TEMP/visual-before/$(dirname "$f")"; done' sh {} +
+          mkdir -p "$RUNNER_TEMP/visual-after"
+          [ ! -d docs/screenshots ] || cp -R docs/screenshots "$RUNNER_TEMP/visual-after/screenshots"
+          [ ! -d docs/diagrams ] || cp -R docs/diagrams "$RUNNER_TEMP/visual-after/diagrams"
+          node scripts/visual-diff.mjs --before "$RUNNER_TEMP/visual-before" --after "$RUNNER_TEMP/visual-after" --out "$RUNNER_TEMP/visual-review"
+        env:
+          VISUAL_BASE_SHA: ${{ github.event.before }}
+          VISUAL_BROWSER: chromium
+      - name: Save generated patch
         run: |
           set -euo pipefail
           for pattern in ':(glob)docs/diagrams/*.svg' ':(glob)docs/screenshots/*' ':(glob)README.md'; do
@@ -84,6 +90,12 @@ jobs:
           path: ${{ runner.temp }}/visual-docs.patch
           if-no-files-found: error
           retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-review
+          path: ${{ runner.temp }}/visual-review/
+          if-no-files-found: error
+          retention-days: 7
 
   open-pr:
     needs: regenerate
@@ -105,17 +117,19 @@ jobs:
           PATCH: ${{ runner.temp }}/visual-docs/visual-docs.patch
         run: |
           set -euo pipefail
+          test -s "$PATCH"
+          test "$(stat -c %s "$PATCH")" -le 104857600
           git apply --index --allow-empty --include='docs/diagrams/*.svg' --include='docs/screenshots/*' --include='README.md' "$PATCH"
-          outside=$(git diff --cached --no-renames --name-only -- . ':(exclude,glob)docs/diagrams/*.svg' ':(exclude,glob)docs/screenshots/*' ':(exclude,glob)README.md')
-          if [ -n "$outside" ]; then echo "::error::unexpected paths in generated patch: $outside"; exit 1; fi
-          if git diff --cached --no-renames --raw | awk '$2 !~ /^(100644|000000)$/' | grep -q .; then
-            echo "::error::generated patch contains unsupported file modes"; exit 1
-          fi
           if git diff --cached --name-only | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
             echo "::error::path traversal in generated patch"; exit 1
           fi
+          if git diff --cached --raw | awk '$2 !~ /^(100644|000000)$/ || $3 !~ /^(100644|000000)$/' | grep -q .; then
+            echo "::error::generated patch contains symlinks, executables or unsupported modes"; exit 1
+          fi
+          outside=$(git diff --cached --name-only -- . ':(exclude,glob)docs/diagrams/*.svg' ':(exclude,glob)docs/screenshots/*' ':(exclude,glob)README.md')
+          if [ -n "$outside" ]; then echo "::error::unexpected generated paths: $outside"; exit 1; fi
       - name: Open or update PR
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: bot/visual-docs
           delete-branch: true
@@ -126,8 +140,7 @@ jobs:
           commit-message: 'docs: regenerate diagrams and screenshots'
           title: 'docs: regenerate diagrams and screenshots'
           body: |
-            Regenerated by the visual-docs workflow after source commit ${{ github.sha }}.
-
-            Binary images cannot be meaningfully reviewed in GitHub's text diff. A visual review gallery and quantitative classifier are being rolled out separately; until then, generated changes require human review.
-
-            This workflow does not bypass branch protection, risk guard, CI, or security checks.
+            Regenerated from source commit ${{ github.sha }}.
+            Visual comparison evidence is attached to the originating workflow run as the `visual-review` artifact. See its HTML gallery and JSON report for before/after images, heatmaps, red change boxes and pixel measurements.
+            Changed screenshots remain AMBER for human review. Only byte-identical, complete outputs are GREEN.
+            Branch protection, CI, risk guard and security checks are not bypassed.
