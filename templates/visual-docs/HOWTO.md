@@ -2,6 +2,13 @@
 
 The shared workflow runs Playwright/diagram generation in a read-only job, uploads the patch, then applies it in a separate trusted job. The trusted job does not execute repository code. See [the visual-diff policy](../../docs/VISUAL_DIFF_POLICY.md).
 
+## Setup
+
+- Add a `capture:screenshots` npm script, or add exactly one `playwright.visual-docs.config.*` file at the repository root or under `config/`.
+- The workflow prefers the npm script; otherwise it uses the single discovered config. Multiple configs fail explicitly rather than selecting one nondeterministically.
+- Repositories with neither a script nor a config skip screenshot capture and can still regenerate diagrams.
+- The capture job is read-only. The separate trusted job needs `contents:write` and `pull-requests:write` to open the generated PR; this workflow does not approve pull requests.
+
 ## Visual evidence
 The next stage adds a gallery containing before/after, heatmap and annotated images, with connected changed-region boxes and per-image measurements. Link both the HTML gallery and JSON report in every generated PR. Never treat pixel counts as proof of semantic correctness.
 
