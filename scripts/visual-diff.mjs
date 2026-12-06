@@ -113,7 +113,9 @@ for (const name of names) {
       mask[p] = 1; changed++;
     }
   }
-  const boxes = regions(mask, width, height), stem = name.replace(/\.[^.]+$/, '');
+  const boxes = regions(mask, width, height);
+  const basename = name.split(/[\\/]/).pop().replace(/\\.[^.]+$/, '');
+  const stem = /[\\/]/.test(name) ? hash(name).slice(0, 12) + '-' + basename : basename;
   const dir = path.join(outDir, 'images');
   await sharp(oldBytes).png().toFile(path.join(dir, stem + '.before.png'));
   await sharp(newBytes).png().toFile(path.join(dir, stem + '.after.png'));
