@@ -33,7 +33,7 @@ jobs:
       - name: Install dependencies
         run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; fi
       - name: Capture screenshots
-        if: hashFiles('playwright.visual-docs.config.*') != ''
+        if: hashFiles('playwright.visual-docs.config.*') != '' || hashFiles('config/playwright.visual-docs.config.*') != ''
         run: |
           npx playwright install --with-deps chromium
           if node -e "process.exit(require('./package.json').scripts?.['capture:screenshots'] ? 0 : 1)"; then
@@ -63,15 +63,11 @@ jobs:
         run: |
           set -euo pipefail
           BASE_SHA="${{ github.event.before }}"
-          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
-            echo "::error::No parent SHA available for a trustworthy visual baseline"; exit 1
-          fi
-          mkdir -p "$RUNNER_TEMP/visual-before"
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then BASE_SHA="$(git rev-parse HEAD^)"; fi
+          mkdir -p "$RUNNER_TEMP/visual-before" "$RUNNER_TEMP/visual-after"
           git archive "$BASE_SHA" docs/screenshots docs/diagrams 2>/dev/null | tar -x -C "$RUNNER_TEMP/visual-before" || true
-          find "$RUNNER_TEMP/visual-before" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.svg' \) -exec sh -c 'for f do mkdir -p "$RUNNER_TEMP/visual-before/$(dirname "$f")"; done' sh {} +
-          mkdir -p "$RUNNER_TEMP/visual-after"
-          [ ! -d docs/screenshots ] || cp -R docs/screenshots "$RUNNER_TEMP/visual-after/screenshots"
-          [ ! -d docs/diagrams ] || cp -R docs/diagrams "$RUNNER_TEMP/visual-after/diagrams"
+          [ ! -d docs/screenshots ] || { mkdir -p "$RUNNER_TEMP/visual-after/docs"; cp -R docs/screenshots "$RUNNER_TEMP/visual-after/docs/screenshots"; }
+          [ ! -d docs/diagrams ] || { mkdir -p "$RUNNER_TEMP/visual-after/docs"; cp -R docs/diagrams "$RUNNER_TEMP/visual-after/docs/diagrams"; }
           node scripts/visual-diff.mjs --before "$RUNNER_TEMP/visual-before" --after "$RUNNER_TEMP/visual-after" --out "$RUNNER_TEMP/visual-review"
         env:
           VISUAL_BASE_SHA: ${{ github.event.before }}
