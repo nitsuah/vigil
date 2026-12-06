@@ -35,6 +35,21 @@ describe('visual diff', () => {
     expect(fs.existsSync(path.join(f.out, 'images/a.annotated.png'))).toBe(true);
     expect(fs.existsSync(path.join(f.out, 'index.html'))).toBe(true);
   });
+  it('recurses into nested screenshot and diagram directories', async () => {
+    const f = await fixture();
+    const before = path.join(f.before, 'docs', 'screenshots');
+    const after = path.join(f.after, 'docs', 'screenshots');
+    fs.mkdirSync(before, { recursive: true });
+    fs.mkdirSync(after, { recursive: true });
+    await png(path.join(before, 'dashboard.png'));
+    await png(path.join(after, 'dashboard.png'));
+    const result = run(f);
+    expect(result.status).toBe(0);
+    const report = JSON.parse(fs.readFileSync(path.join(f.out, 'report.json')));
+    expect(report.images[0].name).toBe('docs/screenshots/dashboard.png');
+    expect(report.decision).toBe('GREEN');
+    expect(fs.readdirSync(path.join(f.out, 'images')).some((name) => name.endsWith('.annotated.png'))).toBe(true);
+  });
   it('classifies new images AMBER and missing baseline images RED', async () => {
     const f = await fixture(); await png(path.join(f.after, 'new.png'));
     expect(run(f).status).toBe(0);
