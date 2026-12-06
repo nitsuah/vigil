@@ -91,9 +91,9 @@ jobs:
       - name: Save generated patch
         run: |
           set -euo pipefail
-          if [ -d docs/screenshots ]; then git add -A -- docs/screenshots; fi
-          if [ -d docs/diagrams ]; then git add -A -- ':(glob)docs/diagrams/**/*.svg'; fi
-          if [ -f README.md ]; then git add -A -- README.md; fi
+          for path in docs/diagrams docs/screenshots README.md; do
+            if [ -e "$path" ]; then git add -A -- "$path"; fi
+          done
           git diff --cached --binary --no-renames > "$RUNNER_TEMP/visual-docs.patch"
       - uses: actions/upload-artifact@v4
         with:
@@ -159,7 +159,7 @@ jobs:
           branch: bot/visual-docs
           delete-branch: true
           add-paths: |
-            docs/diagrams/**/*.svg
+            docs/diagrams/
             docs/screenshots/
             README.md
           commit-message: 'docs: regenerate diagrams and screenshots'
