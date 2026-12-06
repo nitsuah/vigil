@@ -42,12 +42,13 @@ describe('visual diff', () => {
     fs.mkdirSync(before, { recursive: true });
     fs.mkdirSync(after, { recursive: true });
     await png(path.join(before, 'dashboard.png'));
-    await png(path.join(after, 'dashboard.png'));
+    await png(path.join(after, 'dashboard.png'), [1, 1]);
     const result = run(f);
     expect(result.status).toBe(0);
     const report = JSON.parse(fs.readFileSync(path.join(f.out, 'report.json')));
     expect(report.images[0].name).toBe('docs/screenshots/dashboard.png');
-    expect(report.decision).toBe('GREEN');
+    expect(report.decision).toBe('AMBER');
+    expect(report.images[0].changedPixels).toBe(1);
     expect(fs.readdirSync(path.join(f.out, 'images')).some((name) => name.endsWith('.annotated.png'))).toBe(true);
   });
   it('classifies new images AMBER and missing baseline images RED', async () => {
