@@ -46,7 +46,7 @@ jobs:
             npx playwright install --with-deps chromium
             npm run capture:screenshots
           else
-            CONFIGS="$(find . -maxdepth 3 -type f -name 'playwright.visual-docs.config.*' -not -path './.git/*' -print | LC_ALL=C sort)"
+            CONFIGS="$(find . -maxdepth 3 -type f -name 'playwright.visual-docs.config.*' -not -path './.git/*' -not -path './node_modules/*' -print | LC_ALL=C sort)"
             if [ -z "$CONFIGS" ]; then
               echo "No screenshot capture configured; skipping."
             elif [ "$(printf '%s\n' "$CONFIGS" | wc -l)" -gt 1 ]; then
