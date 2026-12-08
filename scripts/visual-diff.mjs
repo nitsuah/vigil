@@ -15,6 +15,15 @@ if (!beforeDir || !afterDir || !fs.existsSync(beforeDir) || !fs.existsSync(after
   console.error('Usage: node scripts/visual-diff.mjs --before DIR --after DIR [--out DIR]');
   process.exit(2);
 }
+
+function resolveSafe(base, rel) {
+  const full = path.resolve(base, rel);
+  const baseResolved = path.resolve(base);
+  if (!full.startsWith(baseResolved + path.sep) && full !== baseResolved) {
+    throw new Error('Path traversal attempt blocked: ' + rel);
+  }
+  return full;
+}
 const imageExt = /\.(png|jpe?g|webp|svg)$/i;
 function files(dir) {
   const out = [];
@@ -35,13 +44,16 @@ function esc(s) {
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 function regions(mask, width, height) {
-  const seen = new Uint8Array(mask.length), stack = [], result = [];
+  const seen = new Uint8Array(mask.length), result = [];
+  const queue = new Int32Array(mask.length);
+  let qhead = 0, qtail = 0;
   for (let i = 0; i < mask.length; i++) {
     if (!mask[i] || seen[i]) continue;
-    seen[i] = 1; stack.push(i);
+    seen[i] = 1;
+    queue[qtail++] = i;
     let x0 = width, y0 = height, x1 = -1, y1 = -1, area = 0;
-    while (stack.length) {
-      const at = stack.pop(), x = at % width, y = Math.floor(at / width);
+    while (qhead < qtail) {
+      const at = queue[qhead++], x = at % width, y = Math.floor(at / width);
       x0 = Math.min(x0, x); y0 = Math.min(y0, y);
       x1 = Math.max(x1, x); y1 = Math.max(y1, y); area++;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -49,7 +61,7 @@ function regions(mask, width, height) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
         const n = ny * width + nx;
-        if (mask[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+        if (mask[n] && !seen[n]) { seen[n] = 1; queue[qtail++] = n; }
       }
     }
     result.push({ x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1, pixels: area });
@@ -79,8 +91,8 @@ for (const name of names) {
     row.status = 'missing'; row.classification = 'RED';
     row.reason = 'Baseline image is missing from regenerated output.'; red = true; results.push(row); continue;
   }
-  const oldBytes = fs.readFileSync(path.join(beforeDir, name));
-  const newBytes = fs.readFileSync(path.join(afterDir, name));
+  const oldBytes = fs.readFileSync(resolveSafe(beforeDir, name));
+  const newBytes = fs.readFileSync(resolveSafe(afterDir, name));
   row.beforeSha256 = hash(oldBytes); row.afterSha256 = hash(newBytes);
   if (row.beforeSha256 === row.afterSha256) {
     row.reason = 'Byte-identical.'; results.push(row); continue;
