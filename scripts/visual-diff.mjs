@@ -118,12 +118,17 @@ for (const name of names) {
   let changed = 0;
   for (let p = 0; p < total; p++) {
     const o = p * channels;
-    if (oldImage.data[o] !== newImage.data[o] ||
-        oldImage.data[o + 1] !== newImage.data[o + 1] ||
-        oldImage.data[o + 2] !== newImage.data[o + 2] ||
-        oldImage.data[o + 3] !== newImage.data[o + 3]) {
-      mask[p] = 1; changed++;
+    let diff = false;
+    for (let c = 0; c < channels; c++) {
+      if (oldImage.data[o + c] !== newImage.data[o + c]) { diff = true; break; }
     }
+    if (diff) { mask[p] = 1; changed++; }
+  }
+  if (changed === 0) {
+    row.status = 'unchanged';
+    row.reason = 'Byte-different but pixel-identical (metadata/encoding only).';
+    results.push(row);
+    continue;
   }
   const boxes = regions(mask, width, height);
   const basename = name.split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
