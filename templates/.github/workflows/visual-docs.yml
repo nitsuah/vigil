@@ -81,8 +81,16 @@ jobs:
           set -euo pipefail
           BASE_SHA="${{ github.event.before }}"
           if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then BASE_SHA="$(git rev-parse HEAD^)"; fi
+          # Fetch the baseline commit before archiving
+          git fetch --no-tags origin "$BASE_SHA" 2>/dev/null || git fetch --no-tags origin main 2>/dev/null || true
           mkdir -p "$RUNNER_TEMP/visual-before" "$RUNNER_TEMP/visual-after"
-          git archive "$BASE_SHA" docs/screenshots docs/diagrams 2>/dev/null | tar -x -C "$RUNNER_TEMP/visual-before" || true
+          # Archive only baseline roots that exist
+          if git ls-tree -r "$BASE_SHA" --name-only | grep -q '^docs/screenshots/'; then
+            git archive "$BASE_SHA" docs/screenshots 2>/dev/null | tar -x -C "$RUNNER_TEMP/visual-before" || true
+          fi
+          if git ls-tree -r "$BASE_SHA" --name-only | grep -q '^docs/diagrams/'; then
+            git archive "$BASE_SHA" docs/diagrams 2>/dev/null | tar -x -C "$RUNNER_TEMP/visual-before" || true
+          fi
           [ ! -d docs/screenshots ] || { mkdir -p "$RUNNER_TEMP/visual-after/docs"; cp -R docs/screenshots "$RUNNER_TEMP/visual-after/docs/screenshots"; }
           [ ! -d docs/diagrams ] || { mkdir -p "$RUNNER_TEMP/visual-after/docs"; cp -R docs/diagrams "$RUNNER_TEMP/visual-after/docs/diagrams"; }
           node scripts/visual-diff.mjs --before "$RUNNER_TEMP/visual-before" --after "$RUNNER_TEMP/visual-after" --out "$RUNNER_TEMP/visual-review"
@@ -151,7 +159,7 @@ jobs:
               /*|../*|*/../*|*/..) echo "::error::path traversal: $file"; exit 1 ;;
             esac
           done < <(git diff --cached --name-only)
-          if git diff --cached --raw | awk '$2 !~ /^(100644|000000)$/ || $3 !~ /^(100644|000000)$/' | grep -q .; then
+          if git diff --cached --raw | awk '{m1=substr($1,2); m2=$2} m1 !~ /^(100644|000000)$/ || m2 !~ /^(100644|000000)$/' | grep -q .; then
             echo "::error::generated patch contains symlinks, executables or unsupported modes"; exit 1
           fi
       - name: Open or update PR
