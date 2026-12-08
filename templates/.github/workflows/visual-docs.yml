@@ -81,15 +81,15 @@ jobs:
           set -euo pipefail
           BASE_SHA="${{ github.event.before }}"
           if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then BASE_SHA="$(git rev-parse HEAD^)"; fi
-          # Fetch the baseline commit before archiving
-          git fetch --no-tags origin "$BASE_SHA" 2>/dev/null || git fetch --no-tags origin main 2>/dev/null || true
+          # Fetch the baseline commit before archiving; fail if not retrievable
+          git fetch --no-tags origin "$BASE_SHA" 2>/dev/null || git fetch --no-tags origin main
           mkdir -p "$RUNNER_TEMP/visual-before" "$RUNNER_TEMP/visual-after"
           # Archive only baseline roots that exist
           if git ls-tree -r "$BASE_SHA" --name-only | grep -q '^docs/screenshots/'; then
-            git archive "$BASE_SHA" docs/screenshots 2>/dev/null | tar -x -C "$RUNNER_TEMP/visual-before" || true
+            git archive "$BASE_SHA" docs/screenshots | tar -x -C "$RUNNER_TEMP/visual-before"
           fi
           if git ls-tree -r "$BASE_SHA" --name-only | grep -q '^docs/diagrams/'; then
-            git archive "$BASE_SHA" docs/diagrams 2>/dev/null | tar -x -C "$RUNNER_TEMP/visual-before" || true
+            git archive "$BASE_SHA" docs/diagrams | tar -x -C "$RUNNER_TEMP/visual-before"
           fi
           [ ! -d docs/screenshots ] || { mkdir -p "$RUNNER_TEMP/visual-after/docs"; cp -R docs/screenshots "$RUNNER_TEMP/visual-after/docs/screenshots"; }
           [ ! -d docs/diagrams ] || { mkdir -p "$RUNNER_TEMP/visual-after/docs"; cp -R docs/diagrams "$RUNNER_TEMP/visual-after/docs/diagrams"; }
