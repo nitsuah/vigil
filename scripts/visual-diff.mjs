@@ -127,7 +127,7 @@ for (const name of names) {
   }
   const boxes = regions(mask, width, height);
   const basename = name.split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
-  const stem = /[\\/]/.test(name) ? hash(name).slice(0, 12) + '-' + basename : basename;
+  const stem = hash(name).slice(0, 12) + '-' + basename;
   const dir = path.join(outDir, 'images');
   await sharp(oldBytes).png().toFile(path.join(dir, stem + '.before.png'));
   await sharp(newBytes).png().toFile(path.join(dir, stem + '.after.png'));
@@ -136,10 +136,10 @@ for (const name of names) {
     const o = p * 4;
     if (mask[p]) { heat[o] = 255; heat[o + 3] = 255; overlay[o] = 255; overlay[o + 3] = 255; }
     else {
-      heat[o] = newImage.data[o]; heat[o + 1] = newImage.data[o + 1];
-      heat[o + 2] = newImage.data[o + 2]; heat[o + 3] = 255;
-      overlay[o] = newImage.data[o]; overlay[o + 1] = newImage.data[o + 1];
-      overlay[o + 2] = newImage.data[o + 2]; overlay[o + 3] = 255;
+      heat[o] = newImage.data[o] ?? 0; heat[o + 1] = newImage.data[o + 1] ?? 0;
+      heat[o + 2] = newImage.data[o + 2] ?? 0; heat[o + 3] = 255;
+      overlay[o] = newImage.data[o] ?? 0; overlay[o + 1] = newImage.data[o + 1] ?? 0;
+      overlay[o + 2] = newImage.data[o + 2] ?? 0; overlay[o + 3] = 255;
     }
   }
   await sharp(heat, { raw: { width, height, channels: 4 } }).png()
