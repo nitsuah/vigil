@@ -126,7 +126,9 @@ for (const name of names) {
   }
   if (changed === 0) {
     row.status = 'unchanged';
-    row.reason = 'Byte-different but pixel-identical (metadata/encoding only).';
+    row.classification = 'AMBER';
+    row.reason = 'Byte-different but pixel-identical (metadata/encoding only); review required.';
+    amber = true;
     results.push(row);
     continue;
   }

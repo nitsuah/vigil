@@ -80,6 +80,11 @@ jobs:
           set -euo pipefail
           BASE_SHA="${{ github.event.before }}"
           if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then BASE_SHA="$(git rev-parse HEAD^)"; fi
+          # Handle force push: if BASE_SHA is not an ancestor of HEAD, fetch and use merge-base
+          if ! git merge-base --is-ancestor "$BASE_SHA" HEAD 2>/dev/null; then
+            echo "Force push detected: BASE_SHA ($BASE_SHA) is not an ancestor of HEAD. Using merge-base."
+            BASE_SHA="$(git merge-base "$BASE_SHA" HEAD)"
+          fi
           mkdir -p "$RUNNER_TEMP/visual-before" "$RUNNER_TEMP/visual-after"
           # Archive only baseline roots that exist
           if git ls-tree -r "$BASE_SHA" --name-only | grep -q '^docs/screenshots/'; then
@@ -145,7 +150,7 @@ jobs:
           while IFS= read -r file; do
             case "$file" in
               README.md|docs/screenshots/*) ;;
-              docs/diagrams/*)
+              docs/diagrams/**/*)
                 case "$file" in
                   *.svg) ;;
                   *) echo "::error::unexpected diagram path: $file"; exit 1 ;;
