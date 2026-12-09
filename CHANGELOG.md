@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Fix: the individual best-practice Fix button sends the full owner/repo name to generate-best-practice, so it no longer fails with "Invalid repository owner or name" (#646).
 - CI: add PR and weekly full-history Semgrep/Gitleaks scans through the pinned shared security workflow.
 
 - Dependencies: minor and patch updates (14 packages, including `@anthropic-ai/sdk`, `openai`, `vitest` and the Cloudflare and Netlify adapters), with `package-lock.json` resynced (#636).
@@ -29,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: run the risk guard from the trusted base-branch workflow after bootstrap.
 
 - CI: pull requests now run the shared risk guard check (`.github/workflows/risk-guard.yml`) (#527).
+
 ### Added
 
 - Tests for the read-only open-issue snapshot collector, and `docs/ISSUE-COUNT-VERIFICATION.md` with the command to run it (#567).

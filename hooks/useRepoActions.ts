@@ -338,7 +338,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
       const generateRes = await fetch('/api/repos/generate-best-practice', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ repoName, practiceType }),
+        body: JSON.stringify({ repoName: fullRepoName, practiceType }),
       });
 
       if (!generateRes.ok) {
