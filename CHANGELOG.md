@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Fix: branch-protection "Fix in Settings" links include the repo owner (#645).
 - Fix: the individual best-practice Fix button sends the full owner/repo name to generate-best-practice, so it no longer fails with "Invalid repository owner or name" (#646).
 - CI: add PR and weekly full-history Semgrep/Gitleaks scans through the pinned shared security workflow.
 

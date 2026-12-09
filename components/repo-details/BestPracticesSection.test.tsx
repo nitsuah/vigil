@@ -184,6 +184,27 @@ describe('BestPracticesSection branch protection controls', () => {
     expect(fixLinks[0].getAttribute('href')).toBe('https://github.com/o/x/settings/branches');
   });
 
+  it('uses fullName for settings links when repoName is bare', () => {
+    render(
+      <BestPracticesSection
+        bestPractices={[
+          {
+            practice_type: 'branch_protection',
+            status: 'dormant',
+            details: { protected: true, requiresReviews: true, requiredApprovingReviews: 1, allowForcePushes: false, allowDeletions: false },
+          },
+        ]}
+        repoName="x"
+        fullName="o/x"
+        isAuthenticated={true}
+        isExpanded={true}
+      />
+    );
+
+    const fixLinks = screen.getAllByRole('link', { name: /Fix in Settings/ });
+    expect(fixLinks[0].getAttribute('href')).toBe('https://github.com/o/x/settings/branches');
+  });
+
   it('renders unknown controls with no fix links', () => {
     render(
       <BestPracticesSection
