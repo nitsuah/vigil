@@ -276,6 +276,7 @@ function ExpandableRowContent({
               <BestPracticesSection
                 bestPractices={bestPractices}
                 repoName={repoName}
+                fullName={githubFullNameFromUrl(repoUrl)}
                 isAuthenticated={isAuthenticated}
                 onFixPractice={onFixPractice}
                 onFixAllPractices={onFixAllPractices}
