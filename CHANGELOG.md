@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- CI: add PR and weekly full-history Semgrep/Gitleaks scans through the pinned shared security workflow.
+
 - Dependencies: minor and patch updates (14 packages, including `@anthropic-ai/sdk`, `openai`, `vitest` and the Cloudflare and Netlify adapters), with `package-lock.json` resynced (#636).
 - Security: override ws to ^8.23.0 (pinned older by the Cloudflare deploy tooling, GHSA-37g9-w4hg-h9qr).
 - CI: nightly journeys pin moved to nitsuah/.github#472: if the report upload fails, no issues are filed or closed.
