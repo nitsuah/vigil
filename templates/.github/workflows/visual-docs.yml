@@ -147,6 +147,8 @@ jobs:
             exit 0
           fi
           git apply --index --allow-empty "$PATCH"
+          # Enable globstar for ** patterns in case statements
+          shopt -s globstar
           while IFS= read -r file; do
             case "$file" in
               README.md|docs/screenshots/*) ;;
@@ -161,8 +163,6 @@ jobs:
             case "$file" in
               /*|../*|*/../*|*/..) echo "::error::path traversal: $file"; exit 1 ;;
             esac
-          # Enable globstar for ** patterns in case statements
-          shopt -s globstar
           done < <(bash -c 'git diff --cached --name-only')
           if git diff --cached --raw | awk '{m1=substr($1,2); m2=$2} m1 !~ /^(100644|000000)$/ || m2 !~ /^(100644|000000)$/' | grep -q .; then
             echo "::error::generated patch contains symlinks, executables or unsupported modes"; exit 1
