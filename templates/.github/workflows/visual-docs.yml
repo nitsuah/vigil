@@ -26,8 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@8ade135a41bc03ea155e62e844d188df1ea18608
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@c9515d67e6e3d52a69726c2d4c403d5c39e0e0b8
+      - uses: actions/setup-node@39370e3970a6a0ee9093672a2c065f555b0a8e33
         with:
           node-version: '22'
       - name: Install dependencies
@@ -79,8 +80,6 @@ jobs:
           set -euo pipefail
           BASE_SHA="${{ github.event.before }}"
           if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then BASE_SHA="$(git rev-parse HEAD^)"; fi
-          # Fetch the baseline commit before archiving
-          git fetch --no-tags origin "$BASE_SHA" || git fetch --no-tags origin main
           mkdir -p "$RUNNER_TEMP/visual-before" "$RUNNER_TEMP/visual-after"
           # Archive only baseline roots that exist
           if git ls-tree -r "$BASE_SHA" --name-only | grep -q '^docs/screenshots/'; then
@@ -125,8 +124,9 @@ jobs:
     steps:
       - uses: actions/checkout@8ade135a41bc03ea155e62e844d188df1ea18608
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: visual-docs-patch
           path: ${{ runner.temp }}/visual-docs
