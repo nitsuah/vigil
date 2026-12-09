@@ -138,20 +138,28 @@ for (const name of names) {
   const dir = path.join(outDir, 'images');
   await sharp(oldBytes).png().toFile(path.join(dir, stem + '.before.png'));
   await sharp(newBytes).png().toFile(path.join(dir, stem + '.after.png'));
-  const heat = Buffer.alloc(total * 4), overlay = Buffer.alloc(total * 4);
+  // Use actual channels for heatmap/overlay to support grayscale (2-ch) and RGBA (4-ch)
+  const outChannels = 4; // output as RGBA
+  const heat = Buffer.alloc(total * outChannels), overlay = Buffer.alloc(total * outChannels);
   for (let p = 0; p < total; p++) {
-    const o = p * 4;
-    if (mask[p]) { heat[o] = 255; heat[o + 3] = 255; overlay[o] = 255; overlay[o + 3] = 255; }
-    else {
-      heat[o] = newImage.data[o] ?? 0; heat[o + 1] = newImage.data[o + 1] ?? 0;
-      heat[o + 2] = newImage.data[o + 2] ?? 0; heat[o + 3] = 255;
-      overlay[o] = newImage.data[o] ?? 0; overlay[o + 1] = newImage.data[o + 1] ?? 0;
-      overlay[o + 2] = newImage.data[o + 2] ?? 0; overlay[o + 3] = 255;
+    const srcOffset = p * channels;
+    const dstOffset = p * outChannels;
+    if (mask[p]) {
+      heat[dstOffset] = 255; heat[dstOffset + 3] = 255;
+      overlay[dstOffset] = 255; overlay[dstOffset + 3] = 255;
+    } else {
+      // Copy actual channels, pad to 4
+      for (let c = 0; c < Math.min(channels, outChannels); c++) {
+        heat[dstOffset + c] = newImage.data[p * channels + c] ?? 0;
+        overlay[dstOffset + c] = newImage.data[p * channels + c] ?? 0;
+      }
+      heat[dstOffset + 3] = 255; // alpha
+      overlay[dstOffset + 3] = 255;
     }
   }
-  await sharp(heat, { raw: { width, height, channels: 4 } }).png()
+  await sharp(heat, { raw: { width, height, channels: outChannels } }).png()
     .toFile(path.join(dir, stem + '.diff.png'));
-  await sharp(overlay, { raw: { width, height, channels: 4 } })
+  await sharp(overlay, { raw: { width, height, channels: outChannels } })
     .composite([{ input: boxSvg(width, height, boxes) }]).png()
     .toFile(path.join(dir, stem + '.annotated.png'));
   row.status = 'changed'; row.classification = 'AMBER';
