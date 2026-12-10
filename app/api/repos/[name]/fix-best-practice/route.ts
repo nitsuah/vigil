@@ -8,6 +8,7 @@ import path from 'path';
 import logger from '@/lib/log';
 import { detectTemplateLanguage } from '@/lib/detectLanguage';
 import { denyIfNoRepoAccess } from '@/lib/repo-access-guard';
+import { readTemplate } from '@/lib/template-store';
 
 export async function POST(
     request: NextRequest,
@@ -67,8 +68,8 @@ export async function POST(
             // Handle different practice types
             switch (practiceType) {
                 case 'dependabot': {
-                    const templatePath = path.join(process.cwd(), 'templates', '.github', 'dependabot.yml');
-                    const content = await fs.readFile(templatePath, 'utf-8');
+                    const templatePath = path.posix.join('.github', 'dependabot.yml');
+                    const content = await readTemplate(templatePath);
                     filesToAdd.push({
                         path: '.github/dependabot.yml',
                         content
@@ -79,8 +80,8 @@ export async function POST(
                 }
 
                 case 'env_template': {
-                    const templatePath = path.join(process.cwd(), 'templates', '.env.example');
-                    const content = await fs.readFile(templatePath, 'utf-8');
+                    const templatePath = path.posix.join('.env.example');
+                    const content = await readTemplate(templatePath);
                     filesToAdd.push({
                         path: '.env.example',
                         content
@@ -91,10 +92,10 @@ export async function POST(
                 }
 
                 case 'docker': {
-                    const dockerfilePath = path.join(process.cwd(), 'templates', 'Dockerfile');
-                    const dockerComposeePath = path.join(process.cwd(), 'templates', 'docker-compose.yml');
-                    const dockerfileContent = await fs.readFile(dockerfilePath, 'utf-8');
-                    const dockerComposeContent = await fs.readFile(dockerComposeePath, 'utf-8');
+                    const dockerfilePath = path.posix.join('docker', 'Dockerfile');
+                    const dockerComposeePath = path.posix.join('docker', 'docker-compose.yml');
+                    const dockerfileContent = await readTemplate(dockerfilePath);
+                    const dockerComposeContent = await readTemplate(dockerComposeePath);
                     filesToAdd.push(
                         {
                             path: 'Dockerfile',
@@ -112,15 +113,15 @@ export async function POST(
 
             case 'visual_docs': {
                 // Add visual-docs workflow, readme script, mermaid config, and sample diagram
-                const workflowTemplatePath = path.join(process.cwd(), 'templates', '.github', 'workflows', 'visual-docs.yml');
-                const workflowContent = await fs.readFile(workflowTemplatePath, 'utf-8');
+                const workflowTemplatePath = path.posix.join('.github', 'workflows', 'visual-docs.yml');
+                const workflowContent = await readTemplate(workflowTemplatePath);
                 filesToAdd.push({
                     path: '.github/workflows/visual-docs.yml',
                     content: workflowContent
                 });
 
                 // HOWTO for whoever (person or agent) finishes the adoption
-                const howtoContent = await fs.readFile(path.join(process.cwd(), 'templates', 'visual-docs', 'HOWTO.md'), 'utf-8');
+                const howtoContent = await readTemplate(path.posix.join('visual-docs', 'HOWTO.md'));
                 filesToAdd.push({ path: 'docs/VISUAL_DOCS_HOWTO.md', content: howtoContent });
 
                 // Add the visual-docs-readme.mjs script
@@ -132,9 +133,9 @@ export async function POST(
                 });
 
                 // Add mermaid config (optional)
-                const mermaidConfigPath = path.join(process.cwd(), 'templates', 'diagrams', 'mermaid.config.json');
+                const mermaidConfigPath = path.posix.join('diagrams', 'mermaid.config.json');
                 try {
-                    const mermaidConfigContent = await fs.readFile(mermaidConfigPath, 'utf-8');
+                    const mermaidConfigContent = await readTemplate(mermaidConfigPath);
                     filesToAdd.push({
                         path: 'docs/diagrams/mermaid.config.json',
                         content: mermaidConfigContent
@@ -144,9 +145,9 @@ export async function POST(
                 }
 
                 // Add a sample mermaid diagram
-                const sampleDiagramPath = path.join(process.cwd(), 'templates', 'diagrams', 'architecture.mmd');
+                const sampleDiagramPath = path.posix.join('diagrams', 'architecture.mmd');
                 try {
-                    const sampleDiagramContent = await fs.readFile(sampleDiagramPath, 'utf-8');
+                    const sampleDiagramContent = await readTemplate(sampleDiagramPath);
                     filesToAdd.push({
                         path: 'docs/diagrams/architecture.mmd',
                         content: sampleDiagramContent
@@ -243,9 +244,9 @@ export async function POST(
 
             case 'ci_cd': {
                 const templatePath = isPython
-                    ? path.join(process.cwd(), 'templates', '.github', 'workflows', 'ci-python.yml')
-                    : path.join(process.cwd(), 'templates', '.github', 'workflows', 'ci.yml');
-                const content = await fs.readFile(templatePath, 'utf-8');
+                    ? path.posix.join('.github', 'workflows', 'ci-python.yml')
+                    : path.posix.join('.github', 'workflows', 'ci.yml');
+                const content = await readTemplate(templatePath);
                 filesToAdd.push({
                     path: '.github/workflows/ci.yml',
                     content
@@ -256,8 +257,8 @@ export async function POST(
             }
 
             case 'gitignore': {
-                const templatePath = path.join(process.cwd(), 'templates', '.gitignore');
-                const content = await fs.readFile(templatePath, 'utf-8');
+                const templatePath = path.posix.join('gitignore', '.gitignore');
+                const content = await readTemplate(templatePath);
                 filesToAdd.push({
                     path: '.gitignore',
                     content
@@ -268,8 +269,8 @@ export async function POST(
             }
 
             case 'pre_commit_hooks': {
-                const templatePath = path.join(process.cwd(), 'templates', '.pre-commit-config.yaml');
-                const content = await fs.readFile(templatePath, 'utf-8');
+                const templatePath = path.posix.join('pre-commit', '.pre-commit-config.yaml');
+                const content = await readTemplate(templatePath);
                 filesToAdd.push({
                     path: '.pre-commit-config.yaml',
                     content
@@ -281,14 +282,14 @@ export async function POST(
 
             case 'testing_framework': {
                 if (isPython) {
-                    const pytestIniPath = path.join(process.cwd(), 'templates', 'testing', 'pytest.ini');
-                    const pytestIniContent = await fs.readFile(pytestIniPath, 'utf-8');
+                    const pytestIniPath = path.posix.join('testing', 'pytest.ini');
+                    const pytestIniContent = await readTemplate(pytestIniPath);
                     filesToAdd.push({ path: 'pytest.ini', content: pytestIniContent });
 
                     // Optional: include a minimal pyproject for pytest if present
-                    const pyprojectPath = path.join(process.cwd(), 'templates', 'linting', 'pyproject.toml');
+                    const pyprojectPath = path.posix.join('linting', 'pyproject.toml');
                     try {
-                        const pyprojectContent = await fs.readFile(pyprojectPath, 'utf-8');
+                        const pyprojectContent = await readTemplate(pyprojectPath);
                         filesToAdd.push({ path: 'pyproject.toml', content: pyprojectContent });
                     } catch {
                         // skip if template not present
@@ -297,8 +298,8 @@ export async function POST(
                     branchName = `chore-add-testing-framework-${Date.now()}`;
                     commitMessage = 'chore: add pytest testing configuration';
                 } else {
-                    const templatePath = path.join(process.cwd(), 'templates', 'testing', 'vitest.config.ts');
-                    const content = await fs.readFile(templatePath, 'utf-8');
+                    const templatePath = path.posix.join('testing', 'vitest.config.ts');
+                    const content = await readTemplate(templatePath);
                     filesToAdd.push({ path: 'vitest.config.ts', content });
                     branchName = `chore-add-testing-framework-${Date.now()}`;
                     commitMessage = 'chore: add vitest testing configuration';
@@ -308,22 +309,22 @@ export async function POST(
 
             case 'linting': {
                 if (isPython) {
-                    const pyprojectPath = path.join(process.cwd(), 'templates', 'linting', 'pyproject.toml');
-                    const content = await fs.readFile(pyprojectPath, 'utf-8');
+                    const pyprojectPath = path.posix.join('linting', 'pyproject.toml');
+                    const content = await readTemplate(pyprojectPath);
                     filesToAdd.push({ path: 'pyproject.toml', content });
 
                     // Optional flake8/ruff configs if present
-                    const flake8Path = path.join(process.cwd(), 'templates', 'linting', '.flake8');
+                    const flake8Path = path.posix.join('linting', '.flake8');
                     try {
-                        const flake8Content = await fs.readFile(flake8Path, 'utf-8');
+                        const flake8Content = await readTemplate(flake8Path);
                         filesToAdd.push({ path: '.flake8', content: flake8Content });
                     } catch { /* optional */ }
 
                     branchName = `chore-add-linting-${Date.now()}`;
                     commitMessage = 'chore: add Python linting (ruff/black) configuration';
                 } else {
-                    const templatePath = path.join(process.cwd(), 'templates', 'linting', 'eslint.config.mjs');
-                    const content = await fs.readFile(templatePath, 'utf-8');
+                    const templatePath = path.posix.join('linting', 'eslint.config.mjs');
+                    const content = await readTemplate(templatePath);
                     filesToAdd.push({ path: 'eslint.config.mjs', content });
                     branchName = `chore-add-linting-${Date.now()}`;
                     commitMessage = 'chore: add JavaScript linting configuration';

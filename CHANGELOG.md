@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Fix: single best-practice fixes, Fix All PR creation and best-practice generation read templates from the bundled store, so they work on Cloudflare Workers; fix-best-practice also points at the real docker/, gitignore/ and pre-commit/ template paths (#652, #644).
 - Fix: bundle templates/ into lib/templates.generated.json with a readTemplate() store so template reads work on Cloudflare Workers (#650, part of #644).
 - Fix: branch-protection "Fix in Settings" links include the repo owner (#645).
 - Fix: the individual best-practice Fix button sends the full owner/repo name to generate-best-practice, so it no longer fails with "Invalid repository owner or name" (#646).
