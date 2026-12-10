@@ -4,8 +4,8 @@ import { generateAIContent } from '@/lib/ai';
 import { enrichContext, buildPracticePrompt, BestPracticeType } from '@/lib/ai-prompt-chain';
 import { Octokit } from '@octokit/rest';
 import { detectTemplateLanguage } from '@/lib/detectLanguage';
-import fs from 'fs/promises';
 import path from 'path';
+import { readTemplate } from '@/lib/template-store';
 
 export async function POST(request: NextRequest) {
   try {
@@ -62,10 +62,10 @@ export async function POST(request: NextRequest) {
     }
 
     // Load template file (language-aware)
-    const templatePath = path.join(process.cwd(), 'templates', getTemplateFileName(practiceType, language));
+    const templatePath = path.posix.join(getTemplateFileName(practiceType, language));
     let template = '';
     try {
-      template = await fs.readFile(templatePath, 'utf-8');
+      template = await readTemplate(templatePath);
       console.log(`Loaded template from: ${templatePath}`);
     } catch {
       console.warn(`Template not found at ${templatePath}, using default template`);

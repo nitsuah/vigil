@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { GitHubClient } from '@/lib/github';
 import { getNeonClient } from '@/lib/db';
-import fs from 'fs/promises';
 import path from 'path';
 import logger from '@/lib/log';
 import { denyIfNoRepoAccess } from '@/lib/repo-access-guard';
+import { readTemplate } from '@/lib/template-store';
 
 export async function POST(
   request: NextRequest,
@@ -69,24 +69,24 @@ export async function POST(
       for (const practiceType of practiceTypes) {
         switch (practiceType) {
           case 'dependabot': {
-            const templatePath = path.join(process.cwd(), 'templates', '.github', 'dependabot.yml');
-            const content = await fs.readFile(templatePath, 'utf-8');
+            const templatePath = path.posix.join('.github', 'dependabot.yml');
+            const content = await readTemplate(templatePath);
             filesToAdd.push({ path: '.github/dependabot.yml', content });
             addedTypes.push('dependabot');
             break;
           }
           case 'env_template': {
-            const templatePath = path.join(process.cwd(), 'templates', 'env', '.env.example');
-            const content = await fs.readFile(templatePath, 'utf-8');
+            const templatePath = path.posix.join('env', '.env.example');
+            const content = await readTemplate(templatePath);
             filesToAdd.push({ path: '.env.example', content });
             addedTypes.push('env_template');
             break;
           }
           case 'docker': {
-            const dockerfilePath = path.join(process.cwd(), 'templates', 'docker', 'Dockerfile');
-            const dockerComposePath = path.join(process.cwd(), 'templates', 'docker', 'docker-compose.yml');
-            const dockerfileContent = await fs.readFile(dockerfilePath, 'utf-8');
-            const dockerComposeContent = await fs.readFile(dockerComposePath, 'utf-8');
+            const dockerfilePath = path.posix.join('docker', 'Dockerfile');
+            const dockerComposePath = path.posix.join('docker', 'docker-compose.yml');
+            const dockerfileContent = await readTemplate(dockerfilePath);
+            const dockerComposeContent = await readTemplate(dockerComposePath);
             filesToAdd.push({ path: 'Dockerfile', content: dockerfileContent });
             filesToAdd.push({ path: 'docker-compose.yml', content: dockerComposeContent });
             addedTypes.push('docker');
@@ -128,45 +128,45 @@ export async function POST(
         }
         case 'ci_cd': {
           const templatePath = isPython
-            ? path.join(process.cwd(), 'templates', '.github', 'workflows', 'ci-python.yml')
-            : path.join(process.cwd(), 'templates', '.github', 'workflows', 'ci.yml');
-          const content = await fs.readFile(templatePath, 'utf-8');
+            ? path.posix.join('.github', 'workflows', 'ci-python.yml')
+            : path.posix.join('.github', 'workflows', 'ci.yml');
+          const content = await readTemplate(templatePath);
           filesToAdd.push({ path: '.github/workflows/ci.yml', content });
           addedTypes.push('ci_cd');
           break;
         }
         case 'gitignore': {
-          const templatePath = path.join(process.cwd(), 'templates', 'gitignore', '.gitignore');
-          const content = await fs.readFile(templatePath, 'utf-8');
+          const templatePath = path.posix.join('gitignore', '.gitignore');
+          const content = await readTemplate(templatePath);
           filesToAdd.push({ path: '.gitignore', content });
           addedTypes.push('gitignore');
           break;
         }
         case 'pre_commit_hooks': {
           const templatePath = isPython
-            ? path.join(process.cwd(), 'templates', 'pre-commit', '.pre-commit-config-python.yaml')
-            : path.join(process.cwd(), 'templates', 'pre-commit', '.pre-commit-config.yaml');
-          const content = await fs.readFile(templatePath, 'utf-8');
+            ? path.posix.join('pre-commit', '.pre-commit-config-python.yaml')
+            : path.posix.join('pre-commit', '.pre-commit-config.yaml');
+          const content = await readTemplate(templatePath);
           filesToAdd.push({ path: '.pre-commit-config.yaml', content });
           addedTypes.push('pre_commit_hooks');
           break;
         }
         case 'testing_framework': {
           const templatePath = isPython
-            ? path.join(process.cwd(), 'templates', 'testing', 'pytest.ini')
-            : path.join(process.cwd(), 'templates', 'testing', 'vitest.config.ts');
+            ? path.posix.join('testing', 'pytest.ini')
+            : path.posix.join('testing', 'vitest.config.ts');
           const fileName = isPython ? 'pytest.ini' : 'vitest.config.ts';
-          const content = await fs.readFile(templatePath, 'utf-8');
+          const content = await readTemplate(templatePath);
           filesToAdd.push({ path: fileName, content });
           addedTypes.push('testing_framework');
           break;
         }
         case 'linting': {
           const templatePath = isPython
-            ? path.join(process.cwd(), 'templates', 'linting', 'pyproject.toml')
-            : path.join(process.cwd(), 'templates', 'linting', 'eslint.config.mjs');
+            ? path.posix.join('linting', 'pyproject.toml')
+            : path.posix.join('linting', 'eslint.config.mjs');
           const fileName = isPython ? 'pyproject.toml' : 'eslint.config.mjs';
-          const content = await fs.readFile(templatePath, 'utf-8');
+          const content = await readTemplate(templatePath);
           filesToAdd.push({ path: fileName, content });
           addedTypes.push('linting');
           break;
