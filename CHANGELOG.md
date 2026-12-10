@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Fix: the Fix All dialog lists every missing fixable practice on Cloudflare Workers; preview-templates reads templates from the bundled store (#651, #644).
+- Fix: on Cloudflare Workers, the Fix All dialog again shows previews for template-backed practices; preview-templates reads templates from the bundled store (#651, #644). The env_template preview is still missing until templates/.env.example is added (#655).
 - Fix: bundle templates/ into lib/templates.generated.json with a readTemplate() store so template reads work on Cloudflare Workers (#650, part of #644).
 - Fix: branch-protection "Fix in Settings" links include the repo owner (#645).
 - Fix: the individual best-practice Fix button sends the full owner/repo name to generate-best-practice, so it no longer fails with "Invalid repository owner or name" (#646).
