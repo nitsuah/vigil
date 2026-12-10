@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import fs from 'fs/promises';
 import path from 'path';
 import { Octokit } from '@octokit/rest';
 import { detectTemplateLanguage } from '@/lib/detectLanguage';
+import { readTemplate } from '@/lib/template-store';
 
 // Practice types that represent best practices rather than documentation
 const PRACTICE_TYPES = [
@@ -302,8 +302,7 @@ export async function POST(request: NextRequest) {
         
         // Also include docker-compose.yml preview if template exists
         try {
-          const composeTemplatePath = path.join(process.cwd(), 'templates', 'docker', 'docker-compose.yml');
-          const composeContent = await fs.readFile(composeTemplatePath, 'utf-8');
+          const composeContent = await readTemplate('docker/docker-compose.yml');
           previews.push({
             path: 'docker-compose.yml',
             content: composeContent,
@@ -352,13 +351,13 @@ export async function POST(request: NextRequest) {
         if (isMixed) {
           // Push both options for mixed repos
           try {
-            const pyContent = await fs.readFile(path.join(process.cwd(), 'templates', 'linting', 'pyproject.toml'), 'utf-8');
+            const pyContent = await readTemplate('linting/pyproject.toml');
             previews.push({ path: 'pyproject.toml', content: pyContent, docType: normalized, type: 'practice', practiceType: normalized });
           } catch (error) {
             console.warn('Template not found for linting (pyproject.toml):', error);
           }
           try {
-            const jsContent = await fs.readFile(path.join(process.cwd(), 'templates', 'linting', 'eslint.config.mjs'), 'utf-8');
+            const jsContent = await readTemplate('linting/eslint.config.mjs');
             previews.push({ path: 'eslint.config.mjs', content: jsContent, docType: normalized, type: 'practice', practiceType: normalized });
           } catch (error) {
             console.warn('Template not found for linting (eslint.config.mjs):', error);
@@ -494,10 +493,8 @@ export async function POST(request: NextRequest) {
         continue;
       }
       
-      const templateFilePath = path.join(process.cwd(), 'templates', finalPath);
-      
       try {
-        const content = await fs.readFile(templateFilePath, 'utf-8');
+        const content = await readTemplate(finalPath);
         const isPractice = PRACTICE_TYPES.includes(normalized as typeof PRACTICE_TYPES[number]);
         previews.push({
           path: filename.replace(/\\/g, '/'),
