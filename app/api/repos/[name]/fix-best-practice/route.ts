@@ -3,7 +3,6 @@ import { auth } from '@/auth';
 import { GitHubClient } from '@/lib/github';
 import { getNeonClient } from '@/lib/db';
 import { parseGitHubError, getOrgAuthInstructions } from '@/lib/github-errors';
-import fs from 'fs/promises';
 import path from 'path';
 import logger from '@/lib/log';
 import { detectTemplateLanguage } from '@/lib/detectLanguage';
@@ -125,8 +124,7 @@ export async function POST(
                 filesToAdd.push({ path: 'docs/VISUAL_DOCS_HOWTO.md', content: howtoContent });
 
                 // Add the visual-docs-readme.mjs script
-                const readmeScriptPath = path.join(process.cwd(), 'scripts', 'visual-docs-readme.mjs');
-                const readmeScriptContent = await fs.readFile(readmeScriptPath, 'utf-8');
+                const readmeScriptContent = await readTemplate('visual-docs/visual-docs-readme.mjs');
                 filesToAdd.push({
                     path: 'scripts/visual-docs-readme.mjs',
                     content: readmeScriptContent
