@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Fix: add templates/.env.example (un-ignored in .gitignore) and point every env_template caller at it, so the Fix All preview, single fix and generation include an environment template (#655).
 - Fix: on Cloudflare Workers, the Fix All dialog again shows previews for template-backed practices; preview-templates reads templates from the bundled store (#651, #644). The env_template preview is still missing until templates/.env.example is added (#655).
 - Fix: single best-practice fixes, Fix All PR creation and best-practice generation read templates from the bundled store, so they work on Cloudflare Workers; fix-best-practice also points at the real docker/, gitignore/ and pre-commit/ template paths (#652, #644).
 - Fix: bundle templates/ into lib/templates.generated.json with a readTemplate() store so template reads work on Cloudflare Workers (#650, part of #644).

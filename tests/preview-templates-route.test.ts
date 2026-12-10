@@ -10,8 +10,7 @@ vi.mock('@/auth', () => ({ auth: vi.fn().mockResolvedValue({ user: { name: 'test
 
 import { POST } from '@/app/api/preview-templates/route';
 
-// env_template is left out: templates/.env.example does not exist in the repo (see PR).
-const FIXABLE = ['docker', 'dependabot', 'ci_cd', 'gitignore', 'pre_commit_hooks', 'testing_framework', 'linting'];
+const FIXABLE = ['env_template', 'docker', 'dependabot', 'ci_cd', 'gitignore', 'pre_commit_hooks', 'testing_framework', 'linting'];
 
 describe('POST /api/preview-templates without a filesystem (#644)', () => {
     it('returns a preview for every fixable practice type', async () => {
