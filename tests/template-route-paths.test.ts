@@ -10,8 +10,6 @@ const ROUTES = [
     'app/api/repos/[name]/fix-all-practices/route.ts',
     'app/api/repos/generate-best-practice/route.ts',
 ];
-// templates/.env.example is not committed yet (#655).
-const KNOWN_MISSING = new Set(['.env.example', 'env/.env.example']);
 
 describe('template paths used by routes', () => {
     for (const route of ROUTES) {
@@ -21,7 +19,6 @@ describe('template paths used by routes', () => {
                 [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).join('/')
             );
             for (const rel of used) {
-                if (KNOWN_MISSING.has(rel)) continue;
                 expect(hasTemplate(rel), rel).toBe(true);
             }
             expect(src).not.toMatch(/process\.cwd\(\), 'templates'/);
@@ -47,9 +44,8 @@ describe('generate-best-practice template mapping', () => {
             [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1])
         );
         expect(outputs.length).toBeGreaterThanOrEqual(15);
-        expect(outputs).toContain('env/.env.example');
+        expect(outputs).toContain('.env.example');
         for (const rel of outputs) {
-            if (KNOWN_MISSING.has(rel)) continue;
             expect(hasTemplate(rel), rel).toBe(true);
         }
     });

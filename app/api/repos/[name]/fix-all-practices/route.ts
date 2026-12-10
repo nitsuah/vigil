@@ -76,7 +76,7 @@ export async function POST(
             break;
           }
           case 'env_template': {
-            const templatePath = path.posix.join('env', '.env.example');
+            const templatePath = path.posix.join('.env.example');
             const content = await readTemplate(templatePath);
             filesToAdd.push({ path: '.env.example', content });
             addedTypes.push('env_template');

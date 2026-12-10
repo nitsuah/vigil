@@ -118,7 +118,7 @@ function getTemplateFileName(practiceType: string, language: string | null): str
     case 'deploy_badge':
       return 'community-standards/README.md'; // Will extract badge snippet
     case 'env_template':
-      return 'env/.env.example';
+      return '.env.example';
     case 'docker':
       return 'docker/Dockerfile';
     case 'dependabot':
