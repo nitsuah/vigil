@@ -21,10 +21,19 @@ export function buildTemplateMap(rootDir) {
   return Object.fromEntries(Object.keys(map).sort().map((k) => [k, map[k]]));
 }
 
+export const EXTRA_FILES = { 'visual-docs/visual-docs-readme.mjs': 'scripts/visual-docs-readme.mjs' };
+
+export function buildBundle(cwd) {
+  const map = buildTemplateMap(path.join(cwd, 'templates'));
+  for (const [key, src] of Object.entries(EXTRA_FILES)) {
+    map[key] = fs.readFileSync(path.join(cwd, src), 'utf-8');
+  }
+  return Object.fromEntries(Object.keys(map).sort().map((k) => [k, map[k]]));
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const root = path.join(process.cwd(), 'templates');
   const out = path.join(process.cwd(), 'lib', 'templates.generated.json');
-  const map = buildTemplateMap(root);
+  const map = buildBundle(process.cwd());
   fs.writeFileSync(out, JSON.stringify(map) + '\n');
   console.log(`Wrote ${Object.keys(map).length} templates to ${path.relative(process.cwd(), out)}`);
 }
