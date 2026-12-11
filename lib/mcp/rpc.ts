@@ -11,10 +11,10 @@ export type JsonRpcRequest = {
   id?: string | number | null;
 };
 
-export function rpcError(id: unknown, code: number, message: string, status = 200) {
+export function rpcError(id: unknown, code: number, message: string, status = 200): NextResponse {
   return NextResponse.json({ jsonrpc: '2.0', error: { code, message }, id: id ?? null }, { status });
 }
 
-export function rpcResult(id: unknown, result: unknown) {
+export function rpcResult(id: unknown, result: unknown): NextResponse {
   return NextResponse.json({ jsonrpc: '2.0', result, id: id ?? null });
 }
