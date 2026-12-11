@@ -202,7 +202,7 @@ jobs:
             # In a case pattern `*` also matches `/`: root-level and nested diagram outputs both pass.
             case "$file" in
               README.md|docs/screenshots/*) ;;
-              docs/diagrams/*.svg) ;;
+              docs/diagrams/*.svg|docs/diagrams/**/*.svg) ;;
               *) echo "::error::unexpected generated path: $file"; exit 1 ;;
             esac
           done < "$FILES"

@@ -33,7 +33,9 @@ export function artifactId(name) { return hash(name).slice(0, 16); }
 export function resolveSafe(base, rel) {
   const baseResolved = path.resolve(base);
   const full = path.resolve(baseResolved, rel);
-  if (!full.startsWith(baseResolved + path.sep)) {
+  const basePosix = baseResolved.split(path.sep).join('/');
+  const fullPosix = full.split(path.sep).join('/');
+  if (!fullPosix.startsWith(basePosix + '/')) {
     throw new Error('Path traversal attempt blocked: ' + rel);
   }
   return full;
