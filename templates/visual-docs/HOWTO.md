@@ -1,6 +1,6 @@
 # Visual docs: finishing the adoption
 
-The shared workflow runs Playwright/diagram generation in a read-only job, uploads the patch, then applies it in a separate trusted job. The trusted job does not execute repository code. See [the visual-diff policy](../../docs/VISUAL_DIFF_POLICY.md).
+The shared workflow runs Playwright/diagram generation in a read-only job, uploads the patch, then applies it in a separate trusted job. The trusted job does not execute repository code. See [the visual-diff policy](https://github.com/nitsuah/vigil/blob/main/docs/VISUAL_DIFF_POLICY.md).
 
 ## Setup
 
