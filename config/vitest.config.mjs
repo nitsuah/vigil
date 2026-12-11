@@ -25,6 +25,8 @@ export default defineConfig({
                 '**/*.test.ts',
                 '**/*.spec.ts',
                 '**/tests/**',
+                // Shared fakes for tests that sit next to their sources (outside tests/ because .dockerignore drops it)
+                '**/test-helpers/**',
                 'scripts/**',
             ],
         },
