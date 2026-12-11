@@ -1,23 +1,10 @@
 name: Visual docs
 
-# Vigil visual-docs recipe (https://github.com/nitsuah/vigil/blob/main/docs/VISUAL_DOCS.md).
-# Regenerates screenshots and diagrams, rewrites the README's
-# <!-- visual-docs:start --> ... <!-- visual-docs:end --> block, and opens a PR on
-# bot/visual-docs. Never pushes to the default branch.
-#
-# Needs in the repo:
-#   scripts/visual-docs-readme.mjs      copy from nitsuah/vigil (zero dependencies)
-#   docs/diagrams/*.mmd                 optional; rendered to .svg
-#   docs/diagrams/mermaid.config.json   optional; theme/font for the render
-#   playwright.visual-docs.config.ts    optional; specs that write docs/screenshots/*.png
-# One-time setting: Settings -> Actions -> General -> "Allow GitHub Actions to
-# create and approve pull requests".
-
+# Capture is untrusted repository code; it gets read-only credentials only.
+# The second job validates the binary patch and creates the generated-only PR.
 on:
   push:
     branches: [main]
-    # Skip pushes that only carry this workflow's own output (its merged bot PR)
-    # or docs, so a merge doesn't trigger another run.
     paths-ignore:
       - 'docs/screenshots/**'
       - 'docs/diagrams/**/*.svg'
@@ -25,39 +12,64 @@ on:
       - '**/*.md'
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
-
+permissions: {}
 concurrency:
   group: visual-docs
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   regenerate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    timeout-minutes: 25
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@8ade135a41bc03ea155e62e844d188df1ea18608
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-
       - name: Install dependencies
-        run: if [ -f package-lock.json ]; then npm ci; fi
-
-      - name: Capture screenshots
-        if: hashFiles('playwright.visual-docs.config.ts') != ''
         run: |
-          npx playwright install --with-deps chromium
-          npx playwright test -c playwright.visual-docs.config.ts
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          elif [ -f package.json ]; then
+            npm install --no-audit --no-fund
+          fi
+      - name: Capture screenshots
+        run: |
+          set -euo pipefail
+          if [ -f package.json ] && node -e "process.exit(require('./package.json').scripts?.['capture:screenshots'] ? 0 : 1)"; then
+            npx playwright install --with-deps chromium
+            npm run capture:screenshots
+          else
+            # Repository root and config/ only; nested projects are not ours to pick up.
+            shopt -s nullglob
+            CONFIGS=()
+            for candidate in ./playwright.visual-docs.config.* config/playwright.visual-docs.config.*; do
+              if [ -f "$candidate" ]; then CONFIGS+=("$candidate"); fi
+            done
+            if [ "${#CONFIGS[@]}" -eq 0 ]; then
+              echo "No screenshot capture configured; skipping."
+            elif [ "${#CONFIGS[@]}" -gt 1 ]; then
+              echo "::error::Multiple playwright.visual-docs.config files found; keep exactly one."
+              printf '%s\n' "${CONFIGS[@]}"
+              exit 1
+            else
+              npx playwright install --with-deps chromium
+              npx playwright test -c "${CONFIGS[0]}"
+            fi
+          fi
         env:
           CI: true
-
       - name: Render diagrams
-        if: hashFiles('docs/diagrams/*.mmd') != ''
+        if: hashFiles('docs/diagrams/**/*.mmd') != ''
         run: |
           # ubuntu-latest ships Google Chrome; point mermaid-cli's Puppeteer at it.
           CHROME=$(command -v google-chrome || command -v chromium || true)
@@ -66,22 +78,151 @@ jobs:
             PUPPETEER="-p $RUNNER_TEMP/puppeteer.json"
           fi
           CONFIG=""; [ -f docs/diagrams/mermaid.config.json ] && CONFIG="-c docs/diagrams/mermaid.config.json"
-          for f in docs/diagrams/*.mmd; do
+          while IFS= read -r -d '' f; do
             npx -y @mermaid-js/mermaid-cli@12.0.0 $PUPPETEER $CONFIG -b white -i "$f" -o "${f%.mmd}.svg"
-          done
-
+          done < <(find docs/diagrams -type f -name '*.mmd' -print0 | sort -z)
       - name: Update README block
+        if: hashFiles('scripts/visual-docs-readme.mjs') != ''
         run: node scripts/visual-docs-readme.mjs
+      - name: Resolve baseline commit
+        env:
+          EVENT_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          BASE_SHA="${EVENT_BEFORE:-}"
+          # workflow_dispatch has no "before"; a new branch reports all zeros.
+          if [ -z "$BASE_SHA" ] || [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            BASE_SHA="$(git rev-parse --verify 'HEAD^{commit}^' 2>/dev/null)" || {
+              echo "::error::No parent commit to use as the visual baseline."; exit 1; }
+          fi
+          # Fetch the baseline explicitly when the checkout does not already hold it.
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "$BASE_SHA" || {
+              echo "::error::Baseline commit $BASE_SHA could not be fetched."; exit 1; }
+          fi
+          git cat-file -e "${BASE_SHA}^{commit}" || {
+            echo "::error::Baseline commit $BASE_SHA is unavailable."; exit 1; }
+          # After a force push the old tip is not an ancestor; compare against the merge-base.
+          if ! git merge-base --is-ancestor "$BASE_SHA" HEAD; then
+            echo "BASE_SHA ($BASE_SHA) is not an ancestor of HEAD. Using merge-base."
+            BASE_SHA="$(git merge-base "$BASE_SHA" HEAD)"
+          fi
+          BASE_SHA="$(git rev-parse --verify "${BASE_SHA}^{commit}")"
+          if [[ "$BASE_SHA" =~ ^0+$ ]]; then echo "::error::Resolved baseline SHA is all zeros."; exit 1; fi
+          echo "Baseline: $BASE_SHA"
+          echo "BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
+          echo "VISUAL_BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
+      - name: Snapshot baseline images
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/visual-before" "$RUNNER_TEMP/visual-after"
+          # Archive only baseline roots that exist. The full listing is captured (no `grep -q`
+          # on a pipe: SIGPIPE under pipefail would silently skip an existing baseline).
+          for d in docs/screenshots docs/diagrams; do
+            listing="$(git ls-tree -r --name-only "$BASE_SHA" -- "$d")"
+            if [ -n "$listing" ]; then
+              git archive "$BASE_SHA" -- "$d" | tar -x -C "$RUNNER_TEMP/visual-before"
+            fi
+          done
+          [ ! -d docs/screenshots ] || { mkdir -p "$RUNNER_TEMP/visual-after/docs"; cp -R docs/screenshots "$RUNNER_TEMP/visual-after/docs/screenshots"; }
+          [ ! -d docs/diagrams ] || { mkdir -p "$RUNNER_TEMP/visual-after/docs"; cp -R docs/diagrams "$RUNNER_TEMP/visual-after/docs/diagrams"; }
+      - name: Save generated patch
+        run: |
+          set -euo pipefail
+          for path in docs/diagrams docs/screenshots README.md; do
+            if [ -e "$path" ]; then git add -A -- "$path"; fi
+          done
+          git diff --cached --binary --no-renames > "$RUNNER_TEMP/visual-docs.patch"
+      # Needs scripts/visual-diff.mjs and sharp in the adopting repo. Without them the comparison
+      # is skipped with a warning so the patch upload and the PR still happen.
+      - name: Compare before and after
+        env:
+          VISUAL_BROWSER: chromium
+        run: |
+          set -euo pipefail
+          if [ ! -f scripts/visual-diff.mjs ]; then
+            echo "::warning::scripts/visual-diff.mjs is not present; skipping visual comparison."
+            exit 0
+          fi
+          if ! node --input-type=module -e "await import('sharp')" 2>/dev/null; then
+            echo "::warning::sharp is not installed; skipping visual comparison."
+            exit 0
+          fi
+          node scripts/visual-diff.mjs --before "$RUNNER_TEMP/visual-before" --after "$RUNNER_TEMP/visual-after" --out "$RUNNER_TEMP/visual-review"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: visual-docs-patch
+          path: ${{ runner.temp }}/visual-docs.patch
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: visual-review
+          path: ${{ runner.temp }}/visual-review/
+          if-no-files-found: warn
+          retention-days: 7
 
+  open-pr:
+    needs: regenerate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@8ade135a41bc03ea155e62e844d188df1ea18608
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: visual-docs-patch
+          path: ${{ runner.temp }}/visual-docs
+      - name: Validate and apply generated patch
+        env:
+          PATCH: ${{ runner.temp }}/visual-docs/visual-docs.patch
+        run: |
+          set -euo pipefail
+          test -f "$PATCH"
+          test "$(stat -c %s "$PATCH")" -le 104857600
+          if [ ! -s "$PATCH" ]; then
+            echo "No generated changes; skipping PR."
+            exit 0
+          fi
+          git apply --index --allow-empty "$PATCH"
+          # --no-renames lists both sides of a would-be rename, so a deletion outside the
+          # allowlist cannot hide behind an added file inside it.
+          FILES="$RUNNER_TEMP/patch-files.list"
+          git diff --cached --name-only --no-renames -z > "$FILES"
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              /*|..|../*|*/../*|*/..) echo "::error::path traversal: $file"; exit 1 ;;
+            esac
+            # In a case pattern `*` also matches `/`: root-level and nested diagram outputs both pass.
+            case "$file" in
+              README.md|docs/screenshots/*) ;;
+              docs/diagrams/*.svg|docs/diagrams/**/*.svg) ;;
+              *) echo "::error::unexpected generated path: $file"; exit 1 ;;
+            esac
+          done < "$FILES"
+          # Capture the whole listing before judging it (no `grep -q` under pipefail), and fail closed.
+          RAW="$(git diff --cached --raw --no-renames)"
+          BAD_MODES="$(printf '%s\n' "$RAW" | awk '{m1=substr($1,2); m2=$2} NF && (m1 !~ /^(100644|000000)$/ || m2 !~ /^(100644|000000)$/)')"
+          if [ -n "$BAD_MODES" ]; then
+            echo "::error::generated patch contains symlinks, executables or unsupported modes"
+            printf '%s\n' "$BAD_MODES" | head -n 20
+            exit 1
+          fi
       - name: Open or update PR
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@b7e12f4cd17744801df77793f3a957539f56fe2c
         with:
           branch: bot/visual-docs
           delete-branch: true
-          add-paths: |
-            docs/diagrams/*.svg
-            docs/screenshots/*
-            README.md
           commit-message: 'docs: regenerate diagrams and screenshots'
           title: 'docs: regenerate diagrams and screenshots'
-          body: Regenerated by the visual-docs workflow after ${{ github.sha }}. Review the images, then merge.
+          body: |
+            Regenerated from source commit ${{ github.sha }}.
+            Visual comparison evidence is attached to the originating workflow run as the `visual-review` artifact. See its HTML gallery and JSON report for before/after images, heatmaps, red change boxes and pixel measurements.
+            Changed screenshots remain AMBER for human review. Only byte-identical, complete outputs are GREEN.
+            Branch protection, CI, risk guard and security checks are not bypassed.
