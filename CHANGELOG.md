@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Refactor: split `app/api/mcp/route.ts` into `lib/mcp/` (tool definitions, handlers, scopes, helpers) and `lib/github.test.ts` into four files by area; no behaviour change, pinned by `tests/mcp-characterization.test.ts`.
 - Fix: bundle scripts/visual-docs-readme.mjs into the template store, so the visual-docs best-practice fix reads it with readTemplate() and works on Cloudflare Workers (#658, #644).
 - Fix: add templates/.env.example (un-ignored in .gitignore) and point every env_template caller at it, so the Fix All preview, single fix and generation include an environment template (#655).
 - Fix: on Cloudflare Workers, the Fix All dialog again shows previews for template-backed practices; preview-templates reads templates from the bundled store (#651, #644).
