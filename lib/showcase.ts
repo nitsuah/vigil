@@ -9,10 +9,11 @@
  * dashboard; scripts/showcase.ts adds file contents for audit/apply.
  */
 
-export const EXPAND_KIT_URL = 'https://cdn.jsdelivr.net/gh/nitsuah/.github@main/showcase/expand.js';
+export const EXPAND_KIT_URL = 'https://cdn.jsdelivr.net/gh/nitsuah/.github@a94cae3fa28c0a330d39cd95b276a1bdcec6aeb2/showcase/expand.js';
+export const EXPAND_KIT_INTEGRITY = 'sha384-nth7y4aQjLJFGqWBxwbKa4BHYVZYU9oERlUeb0++cGUXmeF8LTMC0BykhOdMbpRT';
 export const EXPAND_KIT_TAG =
     '<!-- Showcase kit: click-to-expand images, fullscreen button on videos. Spec: https://github.com/nitsuah/.github/blob/main/showcase/STANDARD.md -->\n' +
-    `<script src="${EXPAND_KIT_URL}" defer></script>`;
+    `<script src="${EXPAND_KIT_URL}" integrity="${EXPAND_KIT_INTEGRITY}" crossorigin="anonymous" defer></script>`;
 export const DEFAULT_SPOT_SECONDS = 21;
 
 export type AssetState = 'ci' | 'static' | 'missing';
