@@ -9,15 +9,15 @@ import {
     mockPullsList,
     mockActionsListWorkflowRunsForRepo,
     mockRequest,
-} from '@/tests/helpers/github-mocks';
+} from '@/lib/test-helpers/github-mocks';
 
-vi.mock('@octokit/rest', async () => (await import('@/tests/helpers/github-mocks')).octokitRestMock());
+vi.mock('@octokit/rest', async () => (await import('@/lib/test-helpers/github-mocks')).octokitRestMock());
 
 vi.mock('@octokit/plugin-retry', () => ({
     retry: {},
 }));
 
-vi.mock('@/lib/githubClient', async () => (await import('@/tests/helpers/github-mocks')).githubClientMock());
+vi.mock('@/lib/githubClient', async () => (await import('@/lib/test-helpers/github-mocks')).githubClientMock());
 
 describe('GitHubClient', () => {
     let client: GitHubClient;

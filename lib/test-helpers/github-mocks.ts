@@ -2,7 +2,7 @@
  * Fake Octokit shared by the lib/github.*.test.ts files. Each of them registers
  * the module mocks itself, because vi.mock() only applies to the file it is in:
  *
- *   vi.mock('@octokit/rest', async () => (await import('@/tests/helpers/github-mocks')).octokitRestMock());
+ *   vi.mock('@octokit/rest', async () => (await import('@/lib/test-helpers/github-mocks')).octokitRestMock());
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { vi } from 'vitest';
