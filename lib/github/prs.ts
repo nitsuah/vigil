@@ -6,6 +6,10 @@ import type { PullRequestInfo } from './types';
 const MAX_FILE_SIZE_BYTES = 1024 * 1024; // 1 MiB — matches GitHub Contents API limit
 
 function assertFileSize(content: string, label: string): void {
+  // Request bodies are untrusted JSON: an array-like object must not reach Buffer.from/byteLength.
+  if (typeof content !== 'string') {
+    throw new Error(`${label} must be a string`);
+  }
   if (Buffer.byteLength(content, 'utf-8') > MAX_FILE_SIZE_BYTES) {
     throw new Error(`${label} exceeds ${MAX_FILE_SIZE_BYTES} byte limit`);
   }
