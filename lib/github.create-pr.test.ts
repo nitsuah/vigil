@@ -127,6 +127,20 @@ describe('GitHubClient', () => {
         expect(mockPullsCreate).not.toHaveBeenCalled();
     });
 
+    it('should reject non-string content before any GitHub call (GHSA-rggq-65h6-x3wx)', async () => {
+        const arrayLike = { length: 2_000_000_000 } as unknown as string;
+
+        await expect(
+            client.createPrForFile('repo-1', 'feat/test', 'x.txt', arrayLike, 'docs: x')
+        ).rejects.toThrow('must be a string');
+        await expect(
+            client.createPrForFiles('repo-1', 'feat/test', [{ path: 'x.txt', content: arrayLike }], 'docs: x')
+        ).rejects.toThrow('must be a string');
+
+        expect(mockGetRepo).not.toHaveBeenCalled();
+        expect(mockCreateOrUpdateFileContents).not.toHaveBeenCalled();
+    });
+
     it('should reject createPrForFiles when any file content exceeds 1 MiB', async () => {
         mockGetRepo.mockResolvedValue({ data: { default_branch: 'main', archived: false, disabled: false, permissions: { push: true } } });
         mockGitGetRef.mockResolvedValue({ data: { object: { sha: 'sha-main' } } });
