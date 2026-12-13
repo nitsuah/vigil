@@ -17,9 +17,24 @@ const PYTHON_MANIFESTS = ['pyproject.toml', 'requirements.txt', 'setup.py', 'pip
 
 export type TemplateVariant = 'python' | 'javascript';
 
+/** Language variant for a template: Python manifests without a package.json mean the Python templates. */
+export function variantForStack(stack: RepoStack, primaryLanguage?: string | null): TemplateVariant {
+  if (primaryLanguage?.toLowerCase() === 'python') return 'python';
+  return stack.hasPython && !stack.hasPackageJson ? 'python' : 'javascript';
+}
+
+/** Variant of a file the modal sends back: Python-only config files are Python, others follow the stack. */
+export function variantForModalFile(filePath: string, stack: RepoStack, primaryLanguage?: string | null): TemplateVariant {
+  const name = filePath.split('/').pop()?.toLowerCase();
+  if (name === 'pytest.ini' || name === 'pyproject.toml') return 'python';
+  if (name === 'eslint.config.mjs' || name === 'vitest.config.ts') return 'javascript';
+  return variantForStack(stack, primaryLanguage);
+}
+
 export function detectRepoStack(rootFiles: string[], packageJson?: unknown): RepoStack {
   const names = new Set(rootFiles.map(f => f.toLowerCase()));
-  const hasPackageJson = names.has('package.json');
+  // GitHub serves exactly package.json; a differently cased name is not read by loadRepoStack either
+  const hasPackageJson = rootFiles.includes('package.json');
   const scripts = (packageJson as { scripts?: Record<string, unknown> } | null | undefined)?.scripts;
   const start = scripts && typeof scripts === 'object' ? scripts.start : undefined;
   return {

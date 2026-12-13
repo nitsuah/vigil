@@ -11,7 +11,8 @@ import {
   loadRepoStack,
   skipReasonForPractice,
   type SkippedPractice,
-  type TemplateVariant,
+  variantForModalFile,
+  variantForStack,
 } from '@/lib/repo-stack';
 
 export async function POST(
@@ -50,12 +51,12 @@ export async function POST(
       owner,
       repo: repoName,
     });
-    const isPython = repoData.language?.toLowerCase() === 'python';
-    const variant: TemplateVariant = isPython ? 'python' : 'javascript';
     // What the repo really contains decides which generic templates fit it
     const stack = await loadRepoStack(github.getOctokit(), owner, repoName);
+    const isPython = variantForStack(stack, repoData.language) === 'python';
     const skipped: SkippedPractice[] = [];
-    const skipIfUnfit = (practiceType: string): boolean => {
+    const skipIfUnfit = (practiceType: string, filePath?: string): boolean => {
+      const variant = filePath ? variantForModalFile(filePath, stack, repoData.language) : isPython ? 'python' : 'javascript';
       const reason = skipReasonForPractice(practiceType, stack, variant);
       if (reason) skipped.push({ practiceType, reason });
       return reason !== null;
@@ -66,7 +67,7 @@ export async function POST(
 
     if (filesFromModal && filesFromModal.length > 0) {
       // Use edited content from modal
-      const accepted = filesFromModal.filter(f => !skipIfUnfit(String(f.practiceType)));
+      const accepted = filesFromModal.filter(f => !skipIfUnfit(String(f.practiceType), f.path));
       filesToAdd = accepted.map(f => ({
         path: f.path,
         content: f.content

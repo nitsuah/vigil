@@ -80,4 +80,18 @@ describe('fix-all-practices stack detection', () => {
     expect(body.addedTypes).toEqual(['linting', 'testing_framework', 'env_template']);
     expect(body.skipped.map((s: { practiceType: string }) => s.practiceType)).toEqual(['docker']);
   });
+
+  it('keeps the python templates for a python repo whose primary language is not python', async () => {
+    listing('requirements.txt');
+    const res = await call({
+      files: [
+        { path: 'pytest.ini', content: 'x', practiceType: 'testing_framework' },
+        { path: 'pyproject.toml', content: 'x', practiceType: 'linting' },
+        { path: 'eslint.config.mjs', content: 'x', practiceType: 'linting' },
+      ],
+    });
+    const body = await res.json();
+    expect(body.addedTypes).toEqual(['testing_framework', 'linting']);
+    expect(body.skipped).toHaveLength(1);
+  });
 });

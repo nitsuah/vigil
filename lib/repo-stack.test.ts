@@ -23,6 +23,10 @@ describe('detectRepoStack', () => {
     expect(detectRepoStack(['README.md'], { scripts: { start: 'x' } }).hasStartScript).toBe(false);
   });
 
+  it('requires the exact package.json filename', () => {
+    expect(detectRepoStack(['Package.json']).hasPackageJson).toBe(false);
+  });
+
   it('detects python manifests case-insensitively', () => {
     expect(detectRepoStack(['Pyproject.toml']).hasPython).toBe(true);
     expect(detectRepoStack(['requirements.txt']).hasPython).toBe(true);
