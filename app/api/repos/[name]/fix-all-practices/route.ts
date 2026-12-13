@@ -6,6 +6,13 @@ import path from 'path';
 import logger from '@/lib/log';
 import { denyIfNoRepoAccess } from '@/lib/repo-access-guard';
 import { readTemplate } from '@/lib/template-store';
+import {
+  adaptDependabot,
+  loadRepoStack,
+  skipReasonForPractice,
+  type SkippedPractice,
+  type TemplateVariant,
+} from '@/lib/repo-stack';
 
 export async function POST(
   request: NextRequest,
@@ -44,17 +51,27 @@ export async function POST(
       repo: repoName,
     });
     const isPython = repoData.language?.toLowerCase() === 'python';
+    const variant: TemplateVariant = isPython ? 'python' : 'javascript';
+    // What the repo really contains decides which generic templates fit it
+    const stack = await loadRepoStack(github.getOctokit(), owner, repoName);
+    const skipped: SkippedPractice[] = [];
+    const skipIfUnfit = (practiceType: string): boolean => {
+      const reason = skipReasonForPractice(practiceType, stack, variant);
+      if (reason) skipped.push({ practiceType, reason });
+      return reason !== null;
+    };
 
     let filesToAdd: { path: string; content: string }[];
     let addedTypes: string[];
 
     if (filesFromModal && filesFromModal.length > 0) {
       // Use edited content from modal
-      filesToAdd = filesFromModal.map(f => ({
+      const accepted = filesFromModal.filter(f => !skipIfUnfit(String(f.practiceType)));
+      filesToAdd = accepted.map(f => ({
         path: f.path,
         content: f.content
       }));
-      addedTypes = filesFromModal.map(f => String(f.practiceType));
+      addedTypes = accepted.map(f => String(f.practiceType));
     } else {
       // Fallback: read templates from disk (old behavior)
       const { practiceTypes } = body;
@@ -67,10 +84,11 @@ export async function POST(
 
       // Aggregate files for each requested practice type
       for (const practiceType of practiceTypes) {
+        if (skipIfUnfit(String(practiceType))) continue;
         switch (practiceType) {
           case 'dependabot': {
             const templatePath = path.posix.join('.github', 'dependabot.yml');
-            const content = await readTemplate(templatePath);
+            const content = adaptDependabot(await readTemplate(templatePath), stack);
             filesToAdd.push({ path: '.github/dependabot.yml', content });
             addedTypes.push('dependabot');
             break;
@@ -179,7 +197,7 @@ export async function POST(
     }
 
     if (filesToAdd.length === 0) {
-      return NextResponse.json({ error: 'No files to add' }, { status: 400 });
+      return NextResponse.json({ error: 'No files to add', skipped }, { status: 400 });
     }
 
     const branchName = `chore-add-best-practices-${Date.now()}`;
@@ -192,7 +210,7 @@ export async function POST(
       commitMessage
     );
 
-    return NextResponse.json({ success: true, prUrl, count: filesToAdd.length, addedTypes });
+    return NextResponse.json({ success: true, prUrl, count: filesToAdd.length, addedTypes, skipped });
   } catch (error: unknown) {
     logger.warn('Error fixing all best practices:', error);
     return NextResponse.json({ error: 'Failed to fix best practices' }, { status: 500 });
