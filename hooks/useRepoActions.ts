@@ -444,7 +444,17 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
         return;
       }
 
-      const { previews } = await previewRes.json();
+      const { previews, skipped } = (await previewRes.json()) as {
+        previews: FilePreview[];
+        skipped?: Array<{ practiceType: string; reason: string }>;
+      };
+      // Practices that do not fit this repo are left out; say why instead of failing silently
+      const skippedNote = (skipped ?? []).map((s) => `${s.practiceType}: ${s.reason}`).join('; ');
+      if (!previews || previews.length === 0) {
+        setToastMessage(skippedNote ? `Nothing to add. Skipped ${skippedNote}` : 'No templates to add');
+        return;
+      }
+      if (skippedNote) setToastMessage(`Skipped ${skippedNote}`);
       setPreviewFiles(previews);
       setPreviewRepoName(fullRepoName);
       setPreviewMode('batch');

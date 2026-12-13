@@ -4,6 +4,15 @@ import path from 'path';
 import { Octokit } from '@octokit/rest';
 import { detectTemplateLanguage } from '@/lib/detectLanguage';
 import { readTemplate } from '@/lib/template-store';
+import {
+  EMPTY_STACK,
+  adaptDependabot,
+  detectRepoStack,
+  readPackageJson,
+  skipReasonForPractice,
+  type RepoStack,
+  type SkippedPractice,
+} from '@/lib/repo-stack';
 
 // Practice types that represent best practices rather than documentation
 const PRACTICE_TYPES = [
@@ -68,6 +77,8 @@ export async function POST(request: NextRequest) {
       hasDocker: boolean;
       hasTests: boolean;
       templateLanguage?: 'python' | 'javascript';
+      /** null when there is no repo to inspect: previews stay generic */
+      stack: RepoStack | null;
     }
     
     const repoContext: RepoContext = {
@@ -78,10 +89,14 @@ export async function POST(request: NextRequest) {
       workflowFiles: [],
       hasDocker: false,
       hasTests: false,
+      stack: null,
     };
+    const skipped: SkippedPractice[] = [];
 
     if (repoName && session?.accessToken) {
       console.log('[preview-templates] Fetching repo context for:', repoName);
+      // Unreadable repo contents mean an empty stack, so nothing stack-specific is generated
+      repoContext.stack = EMPTY_STACK;
       try {
         const octokit = new Octokit({ auth: session.accessToken });
         const [owner, repo] = repoName.split('/');
@@ -129,6 +144,10 @@ export async function POST(request: NextRequest) {
             else if (fileNames.includes('Cargo.toml')) repoContext.packageManager = 'cargo';
             else if (fileNames.includes('go.mod')) repoContext.packageManager = 'go';
             
+            repoContext.stack = detectRepoStack(
+              fileNames,
+              fileNames.includes('package.json') ? await readPackageJson(octokit, owner, repo) : null,
+            );
             repoContext.hasDocker = fileNames.includes('Dockerfile') || fileNames.includes('docker-compose.yml');
             repoContext.hasTests = fileNames.includes('pytest.ini') || fileNames.includes('vitest.config.ts') || 
                                    fileNames.includes('jest.config.js') || fileNames.includes('test');
@@ -293,7 +312,16 @@ export async function POST(request: NextRequest) {
         }
       }
       const isPython = repoContext.templateLanguage === 'python';
-      
+
+      // Skip templates that do not fit what the repo really contains
+      const gateReason = repoContext.stack
+        ? skipReasonForPractice(normalized, repoContext.stack, isPython ? 'python' : 'javascript')
+        : null;
+      if (gateReason && !(normalized === 'linting' && isMixed)) {
+        skipped.push({ practiceType: normalized, reason: gateReason });
+        continue;
+      }
+
       // Special case: docker
       if (normalized === 'docker') {
         // Always show Dockerfile
@@ -350,13 +378,13 @@ export async function POST(request: NextRequest) {
       if (normalized === 'linting') {
         if (isMixed) {
           // Push both options for mixed repos
-          try {
+          if (!repoContext.stack || !skipReasonForPractice('linting', repoContext.stack, 'python')) try {
             const pyContent = await readTemplate('linting/pyproject.toml');
             previews.push({ path: 'pyproject.toml', content: pyContent, docType: normalized, type: 'practice', practiceType: normalized });
           } catch (error) {
             console.warn('Template not found for linting (pyproject.toml):', error);
           }
-          try {
+          if (!repoContext.stack || !skipReasonForPractice('linting', repoContext.stack, 'javascript')) try {
             const jsContent = await readTemplate('linting/eslint.config.mjs');
             previews.push({ path: 'eslint.config.mjs', content: jsContent, docType: normalized, type: 'practice', practiceType: normalized });
           } catch (error) {
@@ -494,7 +522,8 @@ export async function POST(request: NextRequest) {
       }
       
       try {
-        const content = await readTemplate(finalPath);
+        let content = await readTemplate(finalPath);
+        if (normalized === 'dependabot' && repoContext.stack) content = adaptDependabot(content, repoContext.stack);
         const isPractice = PRACTICE_TYPES.includes(normalized as typeof PRACTICE_TYPES[number]);
         previews.push({
           path: filename.replace(/\\/g, '/'),
@@ -524,7 +553,7 @@ export async function POST(request: NextRequest) {
 
     const elapsed = Date.now() - startTime;
     console.log('[preview-templates] Completed in', elapsed, 'ms, returning', previews.length, 'files');
-    return NextResponse.json({ previews });
+    return NextResponse.json({ previews, skipped });
   } catch (error) {
     console.error('Error fetching template previews:', error);
     return NextResponse.json({ error: 'Failed to fetch previews' }, { status: 500 });
