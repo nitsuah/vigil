@@ -101,11 +101,11 @@ describe('toRollup', () => {
 
 describe('loadWeeklyRollups', () => {
     it('ids=[] returns empty maps and never calls db', async () => {
-        const { db } = makeDb();
-        // db throws if called because makeDb returns [] for unknown queries
+        const { db, seen } = makeDb();
         const result = await loadWeeklyRollups(db, [], [thisWeek]);
         expect(result.byRepo.size).toBe(0);
         expect(result.seed.size).toBe(0);
+        expect(seen).toEqual([]);
     });
 
     it('ids=["r1","r2"] with rollups for r1 only: r2 gets [], r1 gets mapped rollup, seed from before-window row', async () => {
