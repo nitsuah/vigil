@@ -5,6 +5,7 @@
 - Security: reject non-string file content in the PR helpers and fix-doc route before any allocation or GitHub call (GHSA-rggq-65h6-x3wx). Bugbash 2026-12-13 re-validated the other open advisories as already fixed on main.
 - Add unit tests for the OAuth config text helpers and MCP JSON-RPC helpers. (#674)
 - Harden visual-docs generation with read-only capture, trusted patch validation, and deterministic screenshot review evidence.
+- Add direct unit tests for the weekly-rollup portfolio helpers.
 
 > 🧭 [vigil](./README.md) · [Features](./FEATURES.md) · [Roadmap](./ROADMAP.md) · [Tasks](./TASKS.md) · **Changelog** · [Metrics](./METRICS.md) <!-- nav -->
 
