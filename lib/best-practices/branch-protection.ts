@@ -1,10 +1,23 @@
-import { ProtectionRules, RulesetRule } from '../best-practices';
-
 /**
  * Merge classic branch protection with ruleset-derived protection.
  * Required controls are combined conservatively (OR); allowances are
  * restrictive (AND when both sources specify them). This function is pure.
  */
+
+export interface ProtectionRules {
+    required_pull_request_reviews?: { required_approving_review_count?: number; dismiss_stale_reviews?: boolean; require_code_owner_reviews?: boolean };
+    required_status_checks?: { strict?: boolean; contexts?: string[] };
+    required_signatures?: { enabled?: boolean };
+    required_linear_history?: { enabled?: boolean };
+    required_conversation_resolution?: { enabled?: boolean };
+    allow_force_pushes?: { enabled: boolean };
+    allow_deletions?: { enabled: boolean };
+    lock_branch?: { enabled: boolean };
+    allow_fork_syncing?: { enabled: boolean };
+}
+
+export type RulesetRule = { type: string; parameters?: Record<string, unknown> };
+
 export function mergeProtection(
     classic?: ProtectionRules | null,
     ruleset?: ProtectionRules | null,
