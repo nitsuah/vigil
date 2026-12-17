@@ -6,6 +6,7 @@
 - Add unit tests for the OAuth config text helpers and MCP JSON-RPC helpers. (#674)
 - Harden visual-docs generation with read-only capture, trusted patch validation, and deterministic screenshot review evidence.
 - Add direct unit tests for the weekly-rollup portfolio helpers.
+- Refactor: split lib/best-practices.ts (770 lines) into focused modules under lib/best-practices/ (branch-protection, ruleset-matching, badge-detection, workflow-reader, actions-pr-permission). (#680)
 
 > 🧭 [vigil](./README.md) · [Features](./FEATURES.md) · [Roadmap](./ROADMAP.md) · [Tasks](./TASKS.md) · **Changelog** · [Metrics](./METRICS.md) <!-- nav -->
 
