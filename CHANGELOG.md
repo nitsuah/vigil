@@ -9,6 +9,7 @@
 - Add direct unit tests for the weekly-rollup portfolio helpers.
 - Refactor: split lib/best-practices.ts (770 lines) into focused modules under lib/best-practices/ (branch-protection, ruleset-matching, badge-detection, workflow-reader, actions-pr-permission). (#680)
 - Refactor: split lib/sync.ts (763 lines) into focused modules under lib/sync/ (repo-metadata, metrics-collector, doc-syncer, practice-checker, health-scorer). (#681)
+- Refactor: split hooks/useRepoActions.ts into hooks/repo-actions/ modules (PR creation, practice file helpers). (#682)
 
 > 🧭 [vigil](./README.md) · [Features](./FEATURES.md) · [Roadmap](./ROADMAP.md) · [Tasks](./TASKS.md) · **Changelog** · [Metrics](./METRICS.md) <!-- nav -->
 
