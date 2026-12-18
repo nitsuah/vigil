@@ -24,6 +24,9 @@ export function createPRCreationHandlers(deps: PRCreationDeps) {
       return;
     }
 
+    const messages: string[] = [];
+    let hasError = false;
+
     try {
       setFixingDoc(true);
 
@@ -89,7 +92,6 @@ export function createPRCreationHandlers(deps: PRCreationDeps) {
 
         let docsMessage = '';
         let standardsMessage = '';
-        let hasError = false;
 
         // Core docs: single batch PR via fix-all-docs
         if (coreDocs.length > 0) {
@@ -102,9 +104,10 @@ export function createPRCreationHandlers(deps: PRCreationDeps) {
             const data = await res.json();
             if (data.prUrl) window.open(data.prUrl, '_blank');
             docsMessage = `Created PR with ${coreDocs.length} documentation file(s).`;
+            messages.push(docsMessage);
           } else {
             const err = await res.json();
-            handlePRError(err);
+            handlePRError(err, messages);
             hasError = true;
           }
         }
@@ -120,9 +123,10 @@ export function createPRCreationHandlers(deps: PRCreationDeps) {
             const data = await res.json();
             if (data.prUrl) window.open(data.prUrl, '_blank');
             standardsMessage = `Created PR with ${standardDocs.length} standard file(s).`;
+            messages.push(standardsMessage);
           } else {
             const err = await res.json();
-            handlePRError(err);
+            handlePRError(err, messages);
             hasError = true;
           }
         }
@@ -139,16 +143,16 @@ export function createPRCreationHandlers(deps: PRCreationDeps) {
             const data = await res.json();
             if (data.prUrl) window.open(data.prUrl, '_blank');
             practicesMessage = `Created PR with ${data.count} best-practice file(s).`;
+            messages.push(practicesMessage);
           } else {
             const err = await res.json();
-            handlePRError(err);
+            handlePRError(err, messages);
             hasError = true;
           }
         }
 
-        const messages = [docsMessage, standardsMessage, practicesMessage].filter(Boolean);
         if (messages.length > 0) {
-          setToastMessage(messages.join(' '));
+          setToastMessage(messages.join('; '));
         }
 
         // Only close modal if no errors occurred
@@ -158,16 +162,18 @@ export function createPRCreationHandlers(deps: PRCreationDeps) {
       }
     } catch (error) {
       console.error('Failed to create PR:', error);
-      setToastMessage('Failed to create PR');
+      messages.push('Failed to create PR');
+      setToastMessage(messages.join('; '));
     } finally {
       setFixingDoc(false);
     }
   };
 
-  const handlePRError = (err: { type?: string; error?: string; helpUrl?: string; instructions?: string }) => {
+  const handlePRError = (err: { type?: string; error?: string; helpUrl?: string; instructions?: string }, messages?: string[]) => {
+    let errorMsg = err.error || 'Failed to create PR';
     if (err.type === 'oauth_restriction' && err.helpUrl) {
       console.error('🔐 OAuth Restriction - Authorization Required');
-      setToastMessage(`${err.error || 'Authorization required'} - Opening authorization page...`);
+      errorMsg = `${err.error || 'Authorization required'} - Opening authorization page...`;
       setTimeout(() => {
         if (err.helpUrl) {
           window.open(err.helpUrl, '_blank');
@@ -175,7 +181,7 @@ export function createPRCreationHandlers(deps: PRCreationDeps) {
       }, 500);
     } else if (err.type === 'oauth_restriction' && err.instructions) {
       console.error('OAuth Restriction:', err.instructions);
-      setToastMessage(err.error || 'Failed to create PR - OAuth restriction');
+      errorMsg = err.error || 'Failed to create PR - OAuth restriction';
       if (err.helpUrl) {
         setTimeout(() => {
           if (confirm('Need help authorizing the app for this organization? Click OK to view instructions.')) {
@@ -183,8 +189,12 @@ export function createPRCreationHandlers(deps: PRCreationDeps) {
           }
         }, 1000);
       }
+    }
+
+    if (messages) {
+      messages.push(errorMsg);
     } else {
-      setToastMessage(err.error || 'Failed to create PR');
+      setToastMessage(errorMsg);
     }
   };
 
