@@ -29,7 +29,7 @@ export interface BestPracticesResult {
     practices: BestPractice[];
 }
 
-export { ProtectionRules, RulesetRule };
+export type { ProtectionRules, RulesetRule };
 export { mergeProtection, rulesetRulesToDetails };
 export { branchMatchesRuleset };
 export { matchesPattern };
