@@ -8,6 +8,8 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import Header from '@/components/Header';
 import { RepoTableRow } from '@/components/dashboard/RepoTableRow';
+import { EmptyRepoState } from '@/components/dashboard/EmptyRepoState';
+import { DashboardTableHead } from '@/components/dashboard/DashboardTableHead';
 import { useRepos, useRepoDetails, useRepoExpansion, useRepoPolling } from '@/hooks/useDashboard';
 import { useRepoActions } from '@/hooks/useRepoActions';
 import { MobileRepoCard } from '@/components/dashboard/MobileRepoCard';
@@ -394,30 +396,12 @@ export default function Dashboard() {
       <div className="px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8 space-y-4 md:space-y-6">
         {!session && <VisitorIntro onStartTour={(resume) => { setResumeTour(resume); setShowTour(true); }} />}
         {filteredRepos.length === 0 ? (
-          <div className="glass rounded-lg p-8 sm:p-12 text-center">
-            <p className="text-slate-400 text-lg">No repositories found</p>
-            <p className="text-slate-500 text-sm mt-2">
-              {repos.length > 0
-                ? 'No repositories match the current filters.'
-                : session
-                  ? 'Sync to fetch your GitHub repositories.'
-                  : 'Sign in with GitHub to track your own repositories.'}
-            </p>
-            {session ? (
-              <button
-                type="button"
-                onClick={handleSync}
-                disabled={syncRunning}
-                className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-              >
-                {syncRunning ? 'Syncing...' : 'Sync repositories'}
-              </button>
-            ) : (
-              <a href="/login" className="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">
-                Sign in with GitHub
-              </a>
-            )}
-          </div>
+          <EmptyRepoState
+            hasRepos={repos.length > 0}
+            isSignedIn={!!session}
+            syncRunning={syncRunning}
+            onSync={handleSync}
+          />
         ) : (
           <div className="glass rounded-lg overflow-hidden">
             {/* Mobile card list — shown below md */}
@@ -454,59 +438,11 @@ export default function Dashboard() {
             {/* Desktop table — shown at md and above */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full">
-                <thead className="bg-slate-800/50 border-b border-slate-700">
-                  <tr>
-                    <th
-                      className="px-3 md:px-6 py-3 md:py-4 text-left text-sm font-semibold text-slate-300"
-                      aria-sort={sortField === 'name' || sortField === 'tier' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
-                    >
-                      {/* The tier badge lives in this cell, so tier sorts from here too. */}
-                      <div className="flex items-center gap-4">
-                        <button
-                          onClick={() => handleSort('name')}
-                          className="flex items-center gap-2 hover:text-purple-400 transition-colors"
-                        >
-                          Repository
-                          {sortField === 'name' && (
-                            <span className="text-purple-400">{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                          )}
-                        </button>
-                        <button
-                          onClick={() => handleSort('tier')}
-                          className="flex items-center gap-2 text-xs text-slate-400 hover:text-purple-400 transition-colors"
-                        >
-                          Tier
-                          {sortField === 'tier' && (
-                            <span className="text-purple-400">{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                          )}
-                        </button>
-                      </div>
-                    </th>
-                    <th className="px-3 md:px-6 py-3 md:py-4 text-left text-sm font-semibold text-slate-300 hidden xl:table-cell">
-                      Description
-                    </th>
-                    <th
-                      className="px-3 md:px-6 py-3 md:py-4 text-left text-sm font-semibold text-slate-300"
-                      aria-sort={sortField === 'health' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
-                    >
-                      <button
-                        onClick={() => handleSort('health')}
-                        className="flex items-center gap-2 hover:text-purple-400 transition-colors"
-                      >
-                        Health
-                        {sortField === 'health' && (
-                          <span className="text-purple-400">{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                        )}
-                      </button>
-                    </th>
-                    <th className="px-3 md:px-6 py-3 md:py-4 text-left text-sm font-semibold text-slate-300 hidden sm:table-cell">
-                      Docs
-                    </th>
-                    <th className="px-3 md:px-6 py-3 md:py-4 text-left text-sm font-semibold text-slate-300">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
+                <DashboardTableHead
+                  sortField={sortField}
+                  sortDirection={sortDirection}
+                  onSort={handleSort}
+                />
                 <tbody className="divide-y divide-slate-800">
                   {filteredRepos.map((repo) => (
                     <RepoTableRow
