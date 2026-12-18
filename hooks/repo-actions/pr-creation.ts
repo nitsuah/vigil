@@ -24,6 +24,9 @@ export function createPRCreationHandlers(deps: PRCreationDeps) {
       return;
     }
 
+    const messages: string[] = [];
+    let hasError = false;
+
     try {
       setFixingDoc(true);
 
@@ -89,8 +92,6 @@ export function createPRCreationHandlers(deps: PRCreationDeps) {
 
         let docsMessage = '';
         let standardsMessage = '';
-        let hasError = false;
-        const messages: string[] = [];
 
         // Core docs: single batch PR via fix-all-docs
         if (coreDocs.length > 0) {
@@ -161,7 +162,8 @@ export function createPRCreationHandlers(deps: PRCreationDeps) {
       }
     } catch (error) {
       console.error('Failed to create PR:', error);
-      setToastMessage('Failed to create PR');
+      messages.push('Failed to create PR');
+      setToastMessage(messages.join('; '));
     } finally {
       setFixingDoc(false);
     }

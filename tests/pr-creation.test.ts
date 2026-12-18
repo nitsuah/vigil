@@ -61,4 +61,42 @@ describe('pr-creation batch with mixed success/failure', () => {
     expect(deps.setFixingDoc).toHaveBeenCalledWith(true);
     expect(deps.setFixingDoc).toHaveBeenCalledWith(false);
   });
+
+  it('confirmPRCreation batch: fix-all-docs succeeds, fix-all-standards throws - toast preserves success and shows failure, modal stays open', async () => {
+    const mockFetch = vi.fn()
+      .mockResolvedValueOnce({
+        // fix-all-docs succeeds
+        ok: true,
+        json: () => Promise.resolve({ prUrl: 'https://github.com/owner/repo/pull/1' }),
+      })
+      .mockRejectedValueOnce(new Error('Network error'));
+    vi.stubGlobal('fetch', mockFetch);
+
+    const coreDoc: FilePreview = {
+      path: 'ROADMAP.md',
+      content: '# Roadmap',
+      docType: 'roadmap',
+      type: 'doc',
+    };
+    const standardDoc: FilePreview = {
+      path: 'CONTRIBUTING.md',
+      content: '# Contributing',
+      docType: 'contributing',
+      type: 'doc',
+    };
+
+    await handlers.confirmPRCreation([coreDoc, standardDoc]);
+
+    // Toast should contain both success and error messages
+    expect(deps.setToastMessage).toHaveBeenCalled();
+    const toastCalls = deps.setToastMessage.mock.calls;
+    const lastToast = toastCalls[toastCalls.length - 1][0];
+    expect(lastToast).toContain('Created PR with 1 documentation file(s)');
+    expect(lastToast).toContain('Failed to create PR');
+
+    // Modal should stay open (not called with false)
+    expect(deps.setPreviewModalOpen).not.toHaveBeenCalledWith(false);
+    expect(deps.setFixingDoc).toHaveBeenCalledWith(true);
+    expect(deps.setFixingDoc).toHaveBeenCalledWith(false);
+  });
 });
