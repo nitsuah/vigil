@@ -1,6 +1,10 @@
-import { extractBadgeCandidates, MAX_BADGE_URL_CHARS } from '@/lib/badge-scan';
 import { Octokit } from '@octokit/rest';
 import { ACTIONS_PR_PRACTICE, actionsPrHandoff, detectJourneys, detectVisualDocs, JOURNEYS_PRACTICE, needsActionsPrPermission, VISUAL_DOCS_PRACTICE, VISUAL_WORKFLOW } from '@/lib/visual-docs';
+import { mergeProtection, rulesetRulesToDetails, ProtectionRules, RulesetRule } from './best-practices/branch-protection';
+import { branchMatchesRuleset, matchesPattern } from './best-practices/ruleset-matching';
+import { evidences, hasDeployBadge, hasCIorQABadge, isLikelyDeployable } from './best-practices/badge-detection';
+import { readWorkflows } from './best-practices/workflow-reader';
+import { checkActionsPrPermission } from './best-practices/actions-pr-permission';
 
 /**
  * Represents the health state of a best practice check.
@@ -25,183 +29,13 @@ export interface BestPracticesResult {
     practices: BestPractice[];
 }
 
-export interface ProtectionRules {
-    required_pull_request_reviews?: { required_approving_review_count?: number; dismiss_stale_reviews?: boolean; require_code_owner_reviews?: boolean };
-    required_status_checks?: { strict?: boolean; contexts?: string[] };
-    required_signatures?: { enabled?: boolean };
-    required_linear_history?: { enabled?: boolean };
-    required_conversation_resolution?: { enabled?: boolean };
-    allow_force_pushes?: { enabled: boolean };
-    allow_deletions?: { enabled: boolean };
-    lock_branch?: { enabled: boolean };
-    allow_fork_syncing?: { enabled: boolean };
-}
-
-type EnabledRule = { enabled?: boolean } | undefined;
-
-function mergeRequiredFlag(
-    classic: EnabledRule,
-    ruleset: EnabledRule,
-): { enabled: boolean } | undefined {
-    if (!classic && !ruleset) return undefined;
-    return { enabled: Boolean(classic?.enabled || ruleset?.enabled) };
-}
-
-function mergeAllowFlag(
-    classic: { enabled: boolean } | undefined,
-    ruleset: { enabled: boolean } | undefined,
-): { enabled: boolean } | undefined {
-    if (!classic && !ruleset) return undefined;
-    if (classic && ruleset) {
-        return { enabled: classic.enabled && ruleset.enabled };
-    }
-    return { enabled: (classic ?? ruleset)!.enabled };
-}
-
-/**
- * Merge classic branch protection with ruleset-derived protection.
- * Required controls are combined conservatively (OR); allowances are
- * restrictive (AND when both sources specify them). This function is pure.
- */
-export function mergeProtection(
-    classic?: ProtectionRules | null,
-    ruleset?: ProtectionRules | null,
-): ProtectionRules | null {
-    if (classic == null && ruleset == null) return null;
-
-    const merged: ProtectionRules = {};
-    const classicReviews = classic?.required_pull_request_reviews;
-    const rulesetReviews = ruleset?.required_pull_request_reviews;
-    if (classicReviews || rulesetReviews) {
-        merged.required_pull_request_reviews = {
-            required_approving_review_count: Math.max(
-                classicReviews?.required_approving_review_count ?? 0,
-                rulesetReviews?.required_approving_review_count ?? 0,
-            ),
-            dismiss_stale_reviews: Boolean(
-                classicReviews?.dismiss_stale_reviews ||
-                    rulesetReviews?.dismiss_stale_reviews,
-            ),
-            require_code_owner_reviews: Boolean(
-                classicReviews?.require_code_owner_reviews ||
-                    rulesetReviews?.require_code_owner_reviews,
-            ),
-        };
-    }
-
-    const classicChecks = classic?.required_status_checks;
-    const rulesetChecks = ruleset?.required_status_checks;
-    if (classicChecks || rulesetChecks) {
-        merged.required_status_checks = {
-            strict: Boolean(classicChecks?.strict || rulesetChecks?.strict),
-            contexts: [
-                ...new Set([
-                    ...(classicChecks?.contexts ?? []),
-                    ...(rulesetChecks?.contexts ?? []),
-                ]),
-            ],
-        };
-    }
-
-    const signatures = mergeRequiredFlag(
-        classic?.required_signatures,
-        ruleset?.required_signatures,
-    );
-    if (signatures) merged.required_signatures = signatures;
-
-    const linearHistory = mergeRequiredFlag(
-        classic?.required_linear_history,
-        ruleset?.required_linear_history,
-    );
-    if (linearHistory) merged.required_linear_history = linearHistory;
-
-    const conversationResolution = mergeRequiredFlag(
-        classic?.required_conversation_resolution,
-        ruleset?.required_conversation_resolution,
-    );
-    if (conversationResolution) {
-        merged.required_conversation_resolution = conversationResolution;
-    }
-
-    const forcePushes = mergeAllowFlag(
-        classic?.allow_force_pushes,
-        ruleset?.allow_force_pushes,
-    );
-    if (forcePushes) merged.allow_force_pushes = forcePushes;
-
-    const deletions = mergeAllowFlag(
-        classic?.allow_deletions,
-        ruleset?.allow_deletions,
-    );
-    if (deletions) merged.allow_deletions = deletions;
-
-    const forkSyncing = mergeAllowFlag(
-        classic?.allow_fork_syncing,
-        ruleset?.allow_fork_syncing,
-    );
-    if (forkSyncing) merged.allow_fork_syncing = forkSyncing;
-
-    if (classic?.lock_branch) {
-        merged.lock_branch = { ...classic.lock_branch };
-    }
-
-    return merged;
-}
-
-export type RulesetRule = { type: string; parameters?: Record<string, unknown> };
-
-export function rulesetRulesToDetails(rules: RulesetRule[]): ProtectionRules {
-    const result: ProtectionRules = {};
-    const rulesCopy = [...rules];
-
-    const reviewsRule = rulesCopy.find(r => r.type === 'pull_request');
-    if (reviewsRule?.parameters) {
-        result.required_pull_request_reviews = {
-            required_approving_review_count: (reviewsRule.parameters.required_approving_review_count as number) ?? 0,
-            dismiss_stale_reviews: reviewsRule.parameters.dismiss_stale_reviews_on_push as boolean,
-            require_code_owner_reviews: reviewsRule.parameters.require_code_owner_review as boolean,
-        };
-    }
-
-    const statusChecksRule = rulesCopy.find(r => r.type === 'required_status_checks');
-    if (statusChecksRule?.parameters) {
-        const contexts = (statusChecksRule.parameters.required_status_checks as Array<{ context?: string }>) ?? [];
-        result.required_status_checks = {
-            strict: statusChecksRule.parameters.strict_required_status_checks_policy as boolean,
-            contexts: contexts.map(c => c.context).filter(Boolean) as string[],
-        };
-    }
-
-    if (rulesCopy.some(r => r.type === 'required_signatures')) {
-        result.required_signatures = { enabled: true };
-    }
-
-    if (rulesCopy.some(r => r.type === 'required_linear_history')) {
-        result.required_linear_history = { enabled: true };
-    }
-
-    const conversationResolutionRule = rulesCopy.find(r => r.type === 'required_conversation_resolution');
-    if (conversationResolutionRule?.parameters) {
-        result.required_conversation_resolution = {
-            enabled: conversationResolutionRule.parameters.required_review_thread_resolution as boolean,
-        };
-    }
-
-    if (rulesCopy.some(r => r.type === 'non_fast_forward')) {
-        result.allow_force_pushes = { enabled: false };
-    }
-
-    if (rulesCopy.some(r => r.type === 'deletion')) {
-        result.allow_deletions = { enabled: false };
-    }
-
-    const forkSyncRule = rulesCopy.find(r => r.type === 'fork_sync');
-    if (forkSyncRule?.parameters) {
-        result.allow_fork_syncing = forkSyncRule.parameters as { enabled: boolean };
-    }
-
-    return result;
-}
+export type { ProtectionRules, RulesetRule };
+export { mergeProtection, rulesetRulesToDetails };
+export { branchMatchesRuleset };
+export { matchesPattern };
+export { evidences, hasDeployBadge, hasCIorQABadge, isLikelyDeployable };
+export { readWorkflows };
+export { checkActionsPrPermission };
 
 export async function checkBestPractices(
     owner: string,
@@ -238,7 +72,7 @@ export async function checkBestPractices(
             maxScore: 10
         }
     };
-    
+
     let unreadable = false;
     const httpStatus = (e: unknown): number | undefined =>
         e instanceof Error && 'status' in e ? (e as { status?: number }).status : undefined;
@@ -303,7 +137,7 @@ export async function checkBestPractices(
 
             for (const rs of candidateRulesets) {
                 // Fetch full ruleset details to get conditions (summary may lack them)
-                 
+
                 let ruleset: RulesetDetail = rs;
                 try {
                     const { data: fullRuleset } = await octokit.rest.repos.getRepoRuleset({
@@ -316,45 +150,11 @@ export async function checkBestPractices(
                     ruleset = rs; // fallback to summary
                 }
 
-                // Check if this ruleset applies to our branch
-                // Handle include patterns: exact match, wildcards, and GitHub selectors (~DEFAULT_BRANCH, ~ALL)
-                // Also check exclude patterns - excluded branches are NOT protected by this ruleset
+                // Check if this ruleset applies to our branch using the extracted module
                 const includePatterns = ruleset.conditions?.ref_name?.include ?? [];
                 const excludePatterns = ruleset.conditions?.ref_name?.exclude ?? [];
 
-                // Helper: GitHub fnmatch semantics - dots are literal, * matches single segment, ** matches any depth
-                function matchesPattern(pattern: string, ref: string): boolean {
-                    // Resolve GitHub selectors
-                    let resolvedPattern = pattern;
-                    if (pattern === '~DEFAULT_BRANCH') {
-                        resolvedPattern = `refs/heads/${defaultBranch}`;
-                    } else if (pattern === '~ALL') {
-                        resolvedPattern = 'refs/heads/**';
-                    }
-
-                    // Convert fnmatch to regex: * -> [^/]+, ** -> .*
-                    // Escape regex metacharacters (including backslash) before restoring wildcards.
-                    const escaped = resolvedPattern
-                        .replace(/\*\*/g, '___DOUBLE_STAR___')
-                        .replace(/\*/g, '___SINGLE_STAR___')
-                        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-                        .replace(/___DOUBLE_STAR___/g, '.*')
-                        .replace(/___SINGLE_STAR___/g, '[^/]+');
-                    const regex = new RegExp('^' + escaped + '$');
-                    return regex.test(ref);
-                }
-
-                const ref = `refs/heads/${branchName}`;
-
-                const matchesInclude = includePatterns.some((pattern: string) =>
-                    matchesPattern(pattern, ref)
-                );
-
-                const matchesExclude = excludePatterns.some((pattern: string) =>
-                    matchesPattern(pattern, ref)
-                );
-
-                if (matchesInclude && !matchesExclude) {
+                if (branchMatchesRuleset(includePatterns, excludePatterns, branchName, defaultBranch)) {
                     const rulesetProtection = rulesetRulesToDetails(ruleset.rules ?? []);
                     protection = mergeProtection(
                         (protection as ProtectionRules | undefined) ?? null,
@@ -426,14 +226,14 @@ export async function checkBestPractices(
             // 10. Required conversation resolution
             const requiredConversationResolution = protection?.required_conversation_resolution?.enabled ?? false;
             if (requiredConversationResolution) score += 1;
-            
+
             // Determine status based on score (out of 10)
             // >= 7 healthy, >= 4 dormant, >= 1 malformed
             let status: HealthState = 'missing';
             if (score >= 7) status = 'healthy';
             else if (score >= 4) status = 'dormant';
             else if (score >= 1) status = 'malformed';
-            
+
             branchProtection = {
                 type: 'branch_protection',
                 status,
@@ -486,7 +286,7 @@ export async function checkBestPractices(
     ];
     const detectedCICD = fileList.filter(f => cicdFiles.some(ci => f.includes(ci)));
     const hasCICD = detectedCICD.length > 0;
-    
+
     // Check if CI/CD files seem minimal/template (dormant check)
     let cicdStatus: HealthState = 'missing';
     if (hasCICD) {
@@ -494,11 +294,11 @@ export async function checkBestPractices(
         // Could be enhanced to check file size/content in the future
         cicdStatus = 'healthy';
     }
-    
+
     practices.push({
         type: 'ci_cd',
         status: cicdStatus,
-        details: { 
+        details: {
             exists: hasCICD,
             detected: detectedCICD
         }
@@ -511,7 +311,7 @@ export async function checkBestPractices(
     practices.push({
         type: 'pre_commit_hooks',
         status: hasHooks ? 'healthy' : 'missing',
-        details: { 
+        details: {
             exists: hasHooks,
             detected: detectedHooks
         }
@@ -536,33 +336,33 @@ export async function checkBestPractices(
     ];
     const detectedTestingConfigs = fileList.filter(f => testingFiles.some(test => f.includes(test)));
     const hasTesting = detectedTestingConfigs.length > 0;
-    
+
     // Count test files
     const testFilePatterns = [
-        '.test.', 
-        '.spec.', 
+        '.test.',
+        '.spec.',
         '__tests__/',
         'tests/',      // Match tests/ at any level (not just /tests/)
-        'test/',       // Match test/ at any level  
+        'test/',       // Match test/ at any level
         'e2e/',
         'test_',       // Python test files: test_*.py
         '_test.',      // Go test files: *_test.go
         '.t.sol'       // Solidity test files (Foundry convention)
     ];
-    const testFiles = fileList.filter(f => 
+    const testFiles = fileList.filter(f =>
         testFilePatterns.some(pattern => f.toLowerCase().includes(pattern))
     );
-    
+
     // Testing is 'dormant' if config exists but no test files, 'healthy' if both exist
     let testingStatus: HealthState = 'missing';
     if (hasTesting) {
         testingStatus = testFiles.length > 0 ? 'healthy' : 'dormant';
     }
-    
+
     practices.push({
         type: 'testing_framework',
         status: testingStatus,
-        details: { 
+        details: {
             exists: hasTesting,
             detected: detectedTestingConfigs,
             testFileCount: testFiles.length,
@@ -591,7 +391,7 @@ export async function checkBestPractices(
     practices.push({
         type: 'linting',
         status: hasLinting ? 'healthy' : 'missing',
-        details: { 
+        details: {
             exists: hasLinting,
             detected: fileList.filter(f => lintingFiles.some(lint => f.includes(lint)))
         }
@@ -601,82 +401,28 @@ export async function checkBestPractices(
     type Evidence = { url: string; alt?: string; confidence: number; kind: 'deploy'|'ci'|'qa'|'unknown' };
     let deployBadgeStatus: HealthState = 'missing';
     let deployBadgeDetails: { exists: boolean; evidence?: Evidence[]; hasCI?: boolean; isDeployable?: boolean } = { exists: false };
-    
+
     if (readmeContent) {
-        // Check for common deployment badges
-        // Robust detection of CI/CD and deploy badges via URL + alt-text keywords with scoring
-        const urlPatterns: RegExp[] = [
-            /github\.com\/[^/]+\/[^/]+\/actions\/workflows\/[^/]+\.yml\/badge\.svg/i, // GitHub Actions workflow badge
-            /api\.netlify\.com\/api\/v1\/badges\/[a-f0-9-]+\/deploy-status(?:\?branch=[^\s"')]+)?/i, // Netlify deploy badge
-            /img\.shields\.io\/badge\/Deployed%20on-Vercel(?:-black)?/i, // Vercel deployed-on badge
-            /gitlab\.com\/(?:[^/]+\/)+badges\/(?:[^/]+\/)+pipeline\.svg/i, // GitLab pipeline
-            /circleci\.com\/gh\/[^\s]+\.svg/i, // CircleCI
-            /travis-ci\.(?:com|org)\/[^\s]+\.svg/i // Travis
-        ];
-        const lowConfidencePatterns: RegExp[] = [
-            /img\.shields\.io\/.*(deploy|deployment|vercel|netlify|render|pages)/i, // generic shields - low confidence
-        ];
-        const altKeywords = /(deploy|deployment|deployed|ci|cd|build|pipeline|actions|netlify|vercel|render|pages|status)/i;
+        // Use the extracted badge detection module
+        const badgeEvidences = evidences(readmeContent);
+        const hasDeploy = hasDeployBadge(badgeEvidences);
+        const hasAnyCIorQA = hasCIorQABadge(badgeEvidences);
+        const isDeployable = isLikelyDeployable(fileList);
 
-        const evidences: Evidence[] = [];
-
-        function score(url: string, alt?: string): Evidence {
-            if (url.length > MAX_BADGE_URL_CHARS) return { url: url.slice(0, 64), alt, confidence: 0, kind: 'unknown' };
-            let confidence = 0;
-            const highConfidenceMatch = urlPatterns.some(p => p.test(url));
-            const lowConfidenceMatch = lowConfidencePatterns.some(p => p.test(url));
-            if (highConfidenceMatch) confidence += 0.6;
-            else if (lowConfidenceMatch) confidence += 0.4; // Lower confidence for generic patterns
-            if (alt && altKeywords.test(alt)) confidence += 0.3;
-            // simple type classification
-            const lower = url.toLowerCase() + ' ' + (alt || '').toLowerCase();
-            let kind: Evidence['kind'] = 'unknown';
-            if (/(netlify|vercel|render|pages|deploy)/.test(lower)) kind = 'deploy';
-            else if (/(actions|workflow|pipeline|circleci|travis|gitlab)/.test(lower)) kind = 'ci';
-            else if (/(pylint|bandit|codeql|coverage|lint|test)/.test(lower)) kind = 'qa';
-            return { url, alt, confidence, kind };
-        }
-
-    // Extract Markdown, linked and HTML badges with the linear scanner (capped input).
-    const candidates = extractBadgeCandidates(readmeContent);
-    for (const src of candidates.markdown) evidences.push(score(src));
-    for (const src of candidates.linked) evidences.push(score(src));
-    for (const img of candidates.html) evidences.push(score(img.src, img.alt));
-    const top = evidences.sort((a, b) => b.confidence - a.confidence)[0];
-    const hasDeploy = evidences.some(e => e.kind === 'deploy' && e.confidence >= 0.6) ||
-        (top && top.confidence >= 0.8 && /deploy|netlify|vercel|render|pages/i.test((top.alt || '') + top.url));
-    
-    // Check if repo has ANY quality badge (CI, QA, deploy) - having something is better than nothing
-    const hasAnyCIorQABadge = evidences.some(e => 
-        (e.kind === 'ci' || e.kind === 'qa') && e.confidence >= 0.6
-    );
-    
-        // For non-deployable repos (tools, libraries, bots), CI badges are sufficient
-        const isLikelyDeployable = fileList.some(f => 
-            f.includes('netlify.toml') || 
-            f.includes('vercel.json') || 
-            f.includes('render.yaml') ||
-            f.includes('fly.toml') ||
-            f.includes('railway.json') ||
-            f.includes('Procfile') ||
-            f.includes('app.yaml') || // Google App Engine
-            f.includes('azure-pipelines.yml')
-        );
-
-        deployBadgeStatus = hasDeploy ? 'healthy' : 
-                hasAnyCIorQABadge && !isLikelyDeployable ? 'healthy' : // CI badge is good enough for non-deployable repos
-                hasAnyCIorQABadge && isLikelyDeployable ? 'dormant' : // Has CI but should have deploy badge
-                evidences.some(e=>e.kind==='deploy' && e.confidence>=0.4) ? 'dormant' : 
+        deployBadgeStatus = hasDeploy ? 'healthy' :
+                hasAnyCIorQA && !isDeployable ? 'healthy' : // CI badge is good enough for non-deployable repos
+                hasAnyCIorQA && isDeployable ? 'dormant' : // Has CI but should have deploy badge
+                badgeEvidences.some(e => e.kind === 'deploy' && e.confidence >= 0.4) ? 'dormant' :
                 'missing';
-        
+
         deployBadgeDetails = {
-            exists: hasDeploy || (hasAnyCIorQABadge && !isLikelyDeployable),
-            evidence: evidences.slice(0,5),
-            hasCI: hasAnyCIorQABadge,
-            isDeployable: isLikelyDeployable
+            exists: hasDeploy || (hasAnyCIorQA && !isDeployable),
+            evidence: badgeEvidences.slice(0, 5),
+            hasCI: hasAnyCIorQA,
+            isDeployable
         };
     }
-    
+
     // Always add deploy_badge practice, even if README is not available
     practices.push({
         type: 'deploy_badge',
@@ -707,7 +453,7 @@ export async function checkBestPractices(
         return dockerFiles.some(docker => {
             const lowerDocker = docker.toLowerCase();
             // Match exact files or variants like Dockerfile.test, docker-compose.test.yml
-            return lowerF.endsWith(lowerDocker) || 
+            return lowerF.endsWith(lowerDocker) ||
                    lowerF.includes(`/${lowerDocker}`) ||
                    lowerF.match(new RegExp(`dockerfile(?:\\.\\w+)?$`)) ||
                    lowerF.match(new RegExp(`docker-compose(?:\\.\\w+)?\\.ya?ml$`));
@@ -717,7 +463,7 @@ export async function checkBestPractices(
     practices.push({
         type: 'docker',
         status: hasDocker ? 'healthy' : 'missing',
-        details: { 
+        details: {
             exists: hasDocker,
             detected: detectedDockerFiles
         }
@@ -741,30 +487,4 @@ export async function checkBestPractices(
     }
 
     return { practices };
-}
-
-/** Workflow contents by path; an unreadable file is left out, so its file-name signal still applies. */
-async function readWorkflows(owner: string, repo: string, octokit: Octokit, paths: string[]): Promise<Record<string, string>> {
-    const out: Record<string, string> = {};
-    await Promise.all(paths.map(async path => {
-        try {
-            const { data } = await octokit.repos.getContent({ owner, repo, path });
-            if (!Array.isArray(data) && 'content' in data && data.content) out[path] = Buffer.from(data.content, 'base64').toString('utf8');
-        } catch { /* unreadable: keep the file-name signal */ }
-    }));
-    return out;
-}
-
-export async function checkActionsPrPermission(owner: string, repo: string, octokit: Octokit): Promise<BestPractice | null> {
-    try {
-        const { data } = await octokit.request('GET /repos/{owner}/{repo}/actions/permissions/workflow', { owner, repo });
-        const on = (data as { can_approve_pull_request_reviews?: boolean }).can_approve_pull_request_reviews === true;
-        return {
-            type: ACTIONS_PR_PRACTICE,
-            status: on ? 'healthy' : 'missing',
-            details: { exists: on, canApprovePullRequestReviews: on, fix: on ? null : actionsPrHandoff(`${owner}/${repo}`) },
-        };
-    } catch {
-        return null;
-    }
 }
