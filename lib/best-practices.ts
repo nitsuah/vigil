@@ -1,6 +1,6 @@
 import { Octokit } from '@octokit/rest';
 import { ACTIONS_PR_PRACTICE, actionsPrHandoff, detectJourneys, detectVisualDocs, JOURNEYS_PRACTICE, needsActionsPrPermission, VISUAL_DOCS_PRACTICE, VISUAL_WORKFLOW } from '@/lib/visual-docs';
-import { mergeProtection, rulesetRulesToDetails, ProtectionRules, RulesetRule } from './best-practices/branch-protection';
+import { mergeProtection, rulesetRulesToDetails, ProtectionRules, RulesetRule } from './best-practices-protection';
 import { branchMatchesRuleset, matchesPattern } from './best-practices/ruleset-matching';
 import { evidences, hasDeployBadge, hasCIorQABadge, isLikelyDeployable } from './best-practices/badge-detection';
 import { readWorkflows } from './best-practices/workflow-reader';
