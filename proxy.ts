@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { auth } from '@/auth';
 
+/** Pages that exist but need a session: signed-out visitors go to sign-in. */
+const SIGNED_IN_PAGES = ['/metrics', '/pmo', '/test-health'];
+
 export async function proxy(request: NextRequest) {
   const session = await auth();
   const { pathname } = request.nextUrl;
@@ -16,7 +19,6 @@ export async function proxy(request: NextRequest) {
     pathname === '/api/github-rate-limit' ||
     pathname.startsWith('/api/repos') ||
     pathname.startsWith('/api/repo-details') ||
-    pathname === '/api/seed-defaults' ||
     pathname === '/api/version'
   ) {
     return NextResponse.next();
@@ -27,6 +29,16 @@ export async function proxy(request: NextRequest) {
   // validate that key themselves.
   if (
     (pathname === '/api/mcp' || pathname === '/api/context') &&
+    request.headers.get('authorization')?.startsWith('Bearer ')
+  ) {
+    return NextResponse.next();
+  }
+
+  // The daily metrics sync (GitHub Actions) carries METRICS_SYNC_SECRET as a bearer
+  // token; the route validates it itself.
+  if (
+    pathname === '/api/metrics/sync' &&
+    request.method === 'POST' &&
     request.headers.get('authorization')?.startsWith('Bearer ')
   ) {
     return NextResponse.next();
@@ -50,6 +62,12 @@ export async function proxy(request: NextRequest) {
     );
   }
 
+  // A signed-out visitor at an address that is not a known page sees the styled
+  // 404. This rewrites to a path with no route, so an unlisted page stays closed.
+  if (!session && !pathname.startsWith('/api/') && !SIGNED_IN_PAGES.includes(pathname.replace(/\/$/, ''))) {
+    return NextResponse.rewrite(new URL('/404-not-found', request.url), { status: 404 });
+  }
+
   // Redirect to login if not authenticated
   if (!session) {
     const loginUrl = new URL('/login', request.url);
@@ -61,6 +79,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico).*)',
+    '/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|og-1200x630\\.jpg).*)',
   ],
 };

@@ -115,6 +115,8 @@ function BranchControlList({ details, repoName }: { details: BranchProtectionDet
 interface BestPracticesSectionProps {
   bestPractices: BestPractice[];
   repoName?: string;
+  /** owner/repo, used for GitHub settings links; falls back to repoName. */
+  fullName?: string;
   isAuthenticated?: boolean;
   onFixPractice?: (repoName: string, practiceType: string) => void;
   onFixAllPractices?: (repoName: string) => void;
@@ -125,6 +127,7 @@ interface BestPracticesSectionProps {
 export function BestPracticesSection({
   bestPractices,
   repoName,
+  fullName,
   isAuthenticated = true,
   onFixPractice,
   onFixAllPractices,
@@ -298,7 +301,7 @@ export function BestPracticesSection({
                   </div>
 
                   {practice.practice_type === 'branch_protection' && repoName && (
-                    <BranchControlList details={practice.details as BranchProtectionDetails} repoName={repoName} />
+                    <BranchControlList details={practice.details as BranchProtectionDetails} repoName={fullName ?? repoName} />
                   )}
 
                   {practice.practice_type === 'journeys' && practice.status !== 'healthy' && !!practice.details?.fix && (

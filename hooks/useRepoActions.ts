@@ -1,17 +1,12 @@
 // Custom hooks for repository actions
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Repo, BestPractice } from '@/types/repo';
-
-interface FilePreview {
-  path: string;
-  content: string;
-  originalContent?: string; // For diffs when modifying existing files (e.g., deploy_badge)
-  docType: string;
-  type: 'doc' | 'practice';
-  practiceType?: string;
-  language?: string; // For syntax highlighting in modal
-}
+import { HEALTH_STEPS } from '@/lib/sync-batch';
+import { createKeyedSerialQueue } from '@/lib/keyed-serial-queue';
+import type { FilePreview } from './repo-actions/pr-creation';
+import { getFileNameForPractice, getLanguageForPractice } from './repo-actions/practice-files';
+import { createPRCreationHandlers } from './repo-actions/pr-creation';
 
 export function useRepoActions(
   refetchRepos: () => Promise<void>,
@@ -21,6 +16,7 @@ export function useRepoActions(
   const [addingRepo, setAddingRepo] = useState(false);
   const [fixingDoc, setFixingDoc] = useState(false);
   const [syncingRepo, setSyncingRepo] = useState<string | null>(null);
+  const syncQueue = useRef(createKeyedSerialQueue());
   const [generatingSummary, setGeneratingSummary] = useState<string | null>(null);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [previewFiles, setPreviewFiles] = useState<FilePreview[]>([]);
@@ -84,6 +80,42 @@ export function useRepoActions(
       console.error('Failed to restore repo:', error);
       setToastMessage('Failed to restore repo');
     }
+  };
+
+  /**
+   * Resolves to true if the repo's cached details should be dropped: it was
+   * deleted, or the outcome can't be confirmed. A 404 or a lost response may
+   * follow a delete that did happen, and the repo list can't settle it because
+   * it also leaves out repos the caller has lost access to.
+   */
+  const handleDeleteRepo = async (repoName: string, fullName: string): Promise<boolean> => {
+    const confirmed = window.confirm(
+      `Permanently delete ${fullName} from Vigil?
+
+Its stored health data, tasks and history are removed and cannot be recovered. The GitHub repository is not touched. A later sync can add it back as new.`
+    );
+    if (!confirmed) return false;
+    let reason = 'no response';
+    let unconfirmed = true;
+    try {
+      const res = await fetch(`/api/repos/${repoName}/delete?fullName=${encodeURIComponent(fullName)}`, { method: 'POST' });
+      if (res.ok) {
+        await refetchRepos();
+        setToastMessage(`Deleted ${fullName} from Vigil`);
+        return true;
+      }
+      unconfirmed = res.status === 404;
+      reason = (await res.json()).error;
+    } catch (error) {
+      console.error('Failed to delete repo:', error);
+    }
+    if (!unconfirmed) {
+      setToastMessage(`Failed to delete repo: ${reason}`);
+      return false;
+    }
+    await refetchRepos();
+    setToastMessage(`Could not confirm that ${fullName} was deleted (${reason}). The list has been refreshed.`);
+    return true;
   };
 
   const handleFixAllDocs = async (fullRepoName: string, missingDocs?: string[]) => {
@@ -299,7 +331,7 @@ export function useRepoActions(
       const generateRes = await fetch('/api/repos/generate-best-practice', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ repoName, practiceType }),
+        body: JSON.stringify({ repoName: fullRepoName, practiceType }),
       });
 
       if (!generateRes.ok) {
@@ -330,38 +362,6 @@ export function useRepoActions(
       setToastMessage('Failed to generate fix');
     } finally {
       setFixingDoc(false);
-    }
-  };
-
-  // Helper to get file name for practice type
-  const getFileNameForPractice = (practiceType: string): string => {
-    switch (practiceType) {
-      case 'deploy_badge': return 'README.md';
-      case 'env_template': return '.env.example';
-      case 'docker': return 'Dockerfile';
-      case 'dependabot': return '.github/dependabot.yml';
-      case 'ci_cd': return '.github/workflows/ci.yml';
-      case 'gitignore': return '.gitignore';
-      case 'pre_commit_hooks': return '.pre-commit-config.yaml';
-      case 'testing_framework': return 'vitest.config.ts';
-      case 'linting': return 'eslint.config.mjs';
-      default: return practiceType;
-    }
-  };
-
-  // Helper to get syntax highlighting language
-  const getLanguageForPractice = (practiceType: string): string => {
-    switch (practiceType) {
-      case 'deploy_badge': return 'markdown';
-      case 'env_template': return 'shell';
-      case 'docker': return 'dockerfile';
-      case 'dependabot': return 'yaml';
-      case 'ci_cd': return 'yaml';
-      case 'gitignore': return 'text';
-      case 'pre_commit_hooks': return 'yaml';
-      case 'testing_framework': return 'typescript';
-      case 'linting': return 'javascript';
-      default: return 'text';
     }
   };
 
@@ -405,7 +405,17 @@ export function useRepoActions(
         return;
       }
 
-      const { previews } = await previewRes.json();
+      const { previews, skipped } = (await previewRes.json()) as {
+        previews: FilePreview[];
+        skipped?: Array<{ practiceType: string; reason: string }>;
+      };
+      // Practices that do not fit this repo are left out; say why instead of failing silently
+      const skippedNote = (skipped ?? []).map((s) => `${s.practiceType}: ${s.reason}`).join('; ');
+      if (!previews || previews.length === 0) {
+        setToastMessage(skippedNote ? `Nothing to add. Skipped ${skippedNote}` : 'No templates to add');
+        return;
+      }
+      if (skippedNote) setToastMessage(`Skipped ${skippedNote}`);
       setPreviewFiles(previews);
       setPreviewRepoName(fullRepoName);
       setPreviewMode('batch');
@@ -425,7 +435,7 @@ export function useRepoActions(
       if (res.ok) {
         const data = await res.json();
         setRepos((prev) =>
-          prev.map((r) => (r.name === repoName ? { ...r, ai_summary: data.summary } : r))
+          prev.map((r) => (r.name === repoName ? { ...r, ai_summary: data.summary, ai_summary_generated_at: data.generatedAt } : r))
         );
         setToastMessage(`AI summary generated for ${repoName}.`);
       } else {
@@ -440,10 +450,17 @@ export function useRepoActions(
     }
   };
 
-  const handleSyncSingleRepo = async (repoName: string, onSuccess?: () => void) => {
+  const syncSingleRepo = async (repoName: string, onSuccess?: () => void) => {
+    let currentStep = '';
     try {
       setSyncingRepo(repoName);
-      const res = await fetch(`/api/repos/${repoName}/sync`, { method: 'POST' });
+      // One request per step: a whole repo doesn't fit in one Workers invocation.
+      let res!: Response;
+      for (const step of HEALTH_STEPS) {
+        currentStep = step;
+        res = await fetch(`/api/repos/${repoName}/sync?step=${step}`, { method: 'POST' });
+        if (!res.ok) break;
+      }
       if (res.ok) {
         const data = await res.json();
         // Patch only this repo in the list — avoids a disruptive full refetch
@@ -455,185 +472,36 @@ export function useRepoActions(
         onSuccess?.();
         setToastMessage(`Successfully synced ${repoName}!`);
       } else {
-        const err = await res.json();
-        setToastMessage(`Failed to sync: ${err.error}`);
+        // A request the Worker cancels answers with an HTML error page, not JSON.
+        const err = await res.json().catch(() => null);
+        const reason = err?.error ?? `server error ${res.status}`;
+        console.error(`Failed to sync ${repoName} (${currentStep} step): ${res.status} ${reason}`);
+        setToastMessage(`Failed to sync ${repoName} (${currentStep} step): ${reason}`);
       }
     } catch (error) {
-      console.error('Failed to sync repo:', error);
-      setToastMessage('Failed to sync repo');
+      console.error(`Failed to sync ${repoName} (${currentStep} step):`, error);
+      setToastMessage(`Failed to sync ${repoName} (${currentStep} step)`);
     } finally {
       setSyncingRepo(null);
     }
   };
 
-  const confirmPRCreation = async (selectedFiles: FilePreview[]) => {
-    if (selectedFiles.length === 0) {
-      setToastMessage('No files selected');
-      return;
+  const handleSyncSingleRepo = (repoName: string, onSuccess?: () => void): Promise<void> => {
+    const queue = syncQueue.current;
+    if (queue.has(repoName)) {
+      setToastMessage(`${repoName} is already syncing or queued.`);
+    } else if (queue.isBusy()) {
+      setToastMessage(`${repoName} will sync after the one in progress.`);
     }
-
-    try {
-      setFixingDoc(true);
-
-      // Extract repo name for API endpoints (they use database lookup)
-      const repoName = previewRepoName.includes('/') ? previewRepoName.split('/')[1] : previewRepoName;
-
-      if (selectedFiles.length === 1) {
-        // Single file PR
-        const f = selectedFiles[0];
-        if (f.type === 'practice') {
-          const res = await fetch(`/api/repos/${repoName}/fix-best-practice`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              practiceType: f.practiceType,
-              content: f.content,
-              path: f.path
-            }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.prUrl) window.open(data.prUrl, '_blank');
-            setToastMessage(`PR created for ${String(f.practiceType)}!`);
-            setPreviewModalOpen(false);
-          } else {
-            const err = await res.json();
-            handlePRError(err);
-          }
-        } else {
-          const docType = f.docType.toLowerCase();
-          const res = await fetch(`/api/repos/${repoName}/fix-doc`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              docType,
-              content: f.content,
-              path: f.path
-            }),
-          });
-
-          if (res.ok) {
-            const data = await res.json();
-            if (data.prUrl) {
-              window.open(data.prUrl, '_blank');
-            }
-            setToastMessage(`PR created for ${docType.toUpperCase()}!`);
-            setPreviewModalOpen(false);
-          } else {
-            const err = await res.json();
-            handlePRError(err);
-          }
-        }
-      } else {
-        // Batch PRs: group by category
-        const allDocs = selectedFiles.filter(f => f.type === 'doc');
-        const practices = selectedFiles.filter(f => f.type === 'practice');
-
-        // Split docs into core docs vs community standards
-        const CORE_DOCS = new Set(['roadmap', 'tasks', 'metrics', 'features', 'readme']);
-        const coreDocs = allDocs.filter(f => CORE_DOCS.has(f.docType.toLowerCase()));
-        const standardDocs = allDocs.filter(f => !CORE_DOCS.has(f.docType.toLowerCase()));
-
-        let docsMessage = '';
-        let standardsMessage = '';
-        let hasError = false;
-
-        // Core docs: single batch PR via fix-all-docs
-        if (coreDocs.length > 0) {
-          const res = await fetch(`/api/repos/${repoName}/fix-all-docs`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ files: coreDocs }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.prUrl) window.open(data.prUrl, '_blank');
-            docsMessage = `Created PR with ${coreDocs.length} documentation file(s).`;
-          } else {
-            const err = await res.json();
-            handlePRError(err);
-            hasError = true;
-          }
-        }
-
-        // Community standards: single batch PR via fix-all-standards
-        if (standardDocs.length > 0) {
-          const res = await fetch(`/api/repos/${repoName}/fix-all-standards`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ files: standardDocs }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.prUrl) window.open(data.prUrl, '_blank');
-            standardsMessage = `Created PR with ${standardDocs.length} standard file(s).`;
-          } else {
-            const err = await res.json();
-            handlePRError(err);
-            hasError = true;
-          }
-        }
-
-        // Practices: create a single batch PR when multiple selected
-        let practicesMessage = '';
-        if (practices.length > 0) {
-          const res = await fetch(`/api/repos/${repoName}/fix-all-practices`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ files: practices }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.prUrl) window.open(data.prUrl, '_blank');
-            practicesMessage = `Created PR with ${data.count} best-practice file(s).`;
-          } else {
-            const err = await res.json();
-            handlePRError(err);
-            hasError = true;
-          }
-        }
-
-        const messages = [docsMessage, standardsMessage, practicesMessage].filter(Boolean);
-        if (messages.length > 0) {
-          setToastMessage(messages.join(' '));
-        }
-
-        // Only close modal if no errors occurred
-        if (!hasError) {
-          setPreviewModalOpen(false);
-        }
-      }
-    } catch (error) {
-      console.error('Failed to create PR:', error);
-      setToastMessage('Failed to create PR');
-    } finally {
-      setFixingDoc(false);
-    }
+    return queue.add(repoName, () => syncSingleRepo(repoName, onSuccess));
   };
 
-  const handlePRError = (err: { type?: string; error?: string; helpUrl?: string; instructions?: string }) => {
-    if (err.type === 'oauth_restriction' && err.helpUrl) {
-      console.error('🔐 OAuth Restriction - Authorization Required');
-      setToastMessage(`${err.error || 'Authorization required'} - Opening authorization page...`);
-      setTimeout(() => {
-        if (err.helpUrl) {
-          window.open(err.helpUrl, '_blank');
-        }
-      }, 500);
-    } else if (err.type === 'oauth_restriction' && err.instructions) {
-      console.error('OAuth Restriction:', err.instructions);
-      setToastMessage(err.error || 'Failed to create PR - OAuth restriction');
-      if (err.helpUrl) {
-        setTimeout(() => {
-          if (confirm('Need help authorizing the app for this organization? Click OK to view instructions.')) {
-            window.open(err.helpUrl!, '_blank');
-          }
-        }, 1000);
-      }
-    } else {
-      setToastMessage(err.error || 'Failed to create PR');
-    }
-  };
+  const { confirmPRCreation, handlePRError } = createPRCreationHandlers({
+    getPreviewRepoName: () => previewRepoName,
+    setFixingDoc,
+    setPreviewModalOpen,
+    setToastMessage,
+  });
 
   return {
     addingRepo,
@@ -651,6 +519,7 @@ export function useRepoActions(
     handleAddRepo,
     handleRemoveRepo,
     handleRestoreRepo,
+    handleDeleteRepo,
     handleFixAllDocs,
     handleFixDoc,
     handleFixStandard,

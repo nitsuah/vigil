@@ -36,7 +36,7 @@ export async function PATCH(
     const candidates = await db`SELECT id FROM repos WHERE name = ${repoName}`;
     const writable = [];
     for (const row of candidates) {
-      if (await hasRepoGrant(db, row.id, session.userId)) writable.push(row);
+      if (await hasRepoGrant(db, row.id, session.userId, session.accessToken)) writable.push(row);
     }
     if (writable.length === 0) {
       // 404 (not 403) so a private repo's existence isn't confirmed.
@@ -58,7 +58,6 @@ export async function PATCH(
     return NextResponse.json({ success: true, tier });
   } catch (error: unknown) {
     logger.warn('Error updating repo tier:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to update tier' }, { status: 500 });
   }
 }

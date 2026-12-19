@@ -2,9 +2,25 @@
 
 > 🧭 [vigil](./README.md) · [Features](./FEATURES.md) · [Roadmap](./ROADMAP.md) · **Tasks** · [Changelog](./CHANGELOG.md) · [Metrics](./METRICS.md) <!-- nav -->
 
-updated: 2026-10-24
+updated: 2026-11-23
 
 ## In Progress
+
+- [ ] Repository sync stuck at "Step 1 of 2" on Cloudflare (vigil#305): code shipped, live verification open.
+  - Priority: P1
+  - Done 2026-11-24: sync is client-driven and chunked (`/api/sync-repos` queues, `/api/sync-repos/batch` does awaited batches, the dashboard drives and resumes the loop); mocked tests cover it.
+  - Remaining: confirm on the Cloudflare deploy that a real run completes (`sync_progress` advances batch by batch) and record actual subrequests for a large-repo health pass. #494 now caps the identified pagination sources; keep #305 open until live evidence is recorded.
+  - Partial 2026-11-29: Workers logs showed schema-migration deadlocks and requests cancelled as hung; fixed in code (migrate once per schema version, throttling plugin removed, single-repo syncs queued). Live verification is still open.
+
+- [ ] Delivery metrics tab (vigil#456): flow metrics, not a backlog snapshot.
+  - Priority: P1
+  - Context: slices #478 (rollup logic) and #479 (tables) merged. The GitHub mapping and daily sync (#480) is `lib/metrics-sync.ts` plus `POST /api/metrics/sync`, run daily by `.github/workflows/metrics-sync.yml`. Scorecard, overview API and the `/metrics` page shipped. The week-sotu digest (#483) is vigil's half here (`metrics` in `/api/context`) plus stash's `sotu.py`.
+  - Done 2026-11-24 (#483, vigil half): `lib/metrics-digest.ts` renders the scorecard as a markdown section, served as `metrics.digest` (with `metrics.scorecard`) in the portfolio `/api/context`, so week-sotu prints the same numbers as `/metrics`.
+  - Done 2026-11-24 (#482): `/metrics` page (`app/metrics/page.tsx`, `components/metrics/*`): scorecard, inline-SVG burn-up, opened/closed bars and lead-time charts, repo breakdown, and repo / label / author-type / range filters kept in the URL. Header links to it next to PMO. The app has one (dark) theme, so there is no light variant to style.
+  - Done 2026-11-24 (#481): `lib/metrics-scorecard.ts` (this week vs the mean of the previous 4 weeks, good/bad deltas) and `GET /api/metrics/overview` with repo, label, author-type and weeks filters, behind the PMO access rule.
+  - Done 2026-11-26: the sync is batched to fit the Workers subrequest limit (the first configured run covered only a few repos), the workflow fails when any repo fails, and temporary advisory forks are skipped.
+  - Remaining: once the Worker has deployed the batched sync, re-enable `Metrics sync` (Actions → Metrics sync → Enable workflow, or `gh workflow enable metrics-sync.yml`) and run it once; against the old Worker it fails with "unexpected response". Then confirm a run reaches every eligible tracked repo (advisory `-ghsa-` forks are skipped). Repos the system token cannot read keep the workflow red until its access is fixed.
+  - Done 2026-11-24 (#480): sync maps issues and PRs from one `issues?since=` listing, upserts idempotently, rebuilds touched weeks, and keeps a per-repo cursor. The workflow needs the `METRICS_SYNC_URL` variable and `METRICS_SYNC_SECRET` secret before it does anything.
 
 ## Todo
 
@@ -36,7 +52,7 @@ Two portfolio initiatives moved here from stash: (1) CI-generated diagrams and P
 - [ ] Journeys in vigil, beyond detection (see the 2026-10-09 journeys brief).
   - Priority: P1
   - Context:
-    - Read `bot/journeys` `metrics/<month>.jsonl` (last run, flaky count, `@feature` coverage) and the open `bot:journey` / `bot:review` counts. Show them on repo details, with a PMO rollup that flags red nightlies.
+    - [x] Done 2026-11-23: read `bot/journeys` `metrics/<month>.jsonl` (last run, flaky count, `@feature` coverage) and the open `bot:journey` / `bot:review` counts. Shown on repo details, with a PMO rollup that flags red nightlies (`lib/journeys-metrics.ts`).
     - An owner-only "Run journeys now" (`workflow_dispatch`).
     - An "Enable nightly journeys" scaffold PR: caller workflow, config, `journey.js`, `test:journeys`, `.gitignore`. Vigil creates the labels through the API.
     - Agent-queued `review`, `adopt|add`, `fix` runs with the SKILL.md mode as the prompt.
@@ -50,6 +66,7 @@ Two portfolio initiatives moved here from stash: (1) CI-generated diagrams and P
 - [ ] Diagrams-only recipe job for repos with no UI.
   - Priority: P1
   - Context: the recipe already renders `.mmd` without a Playwright config. Add an Excalidraw export step, and a diagrams-only fix PR that doesn't add screenshot plumbing to a CLI/MCP repo.
+  - Progress: tests lock in that the recipe and its fix PR add no screenshot plumbing; remaining: Excalidraw export step.
 - [ ] Follow-ups outside vigil.
   - Priority: P1
   - Context:
@@ -82,7 +99,7 @@ _None open. The rate-limiter identity item is under Done._
 
 - [ ] Showcase audit fixes from the first full /promo run (2026-10-08).
   - Priority: P3
-  - Context: the coverage column counts `"visual": "none"` exemptions as covered (vigil read 180/201; the real figure is 36/57). Run against a mounted worktree, the CLI sees no git history (`.git` is a pointer to a host path), so it can't check spot staleness, and it labels the repo `target`.
+  - Context: the coverage column counts `"visual": "none"` exemptions as covered (vigil read 180/201; the real figure is 36/57). Run against a mounted worktree, the CLI sees no git history (`.git` is a pointer to a host path), so it can't check spot staleness, and it labels the repo `target`. Partial: the row label now comes from spots.json product (#603). Also: the features column now reads with visual / visual features +N exempt (#602). Also: audit accepts --features-changed <date> (#604).
   - Acceptance Criteria: the table shows `with visual / visual features` plus the exempt count; `audit` accepts `--features-changed <date>` (or reads it from the main checkout); the row label comes from `spots.json` `product`.
 
 - [ ] Per-user API tokens for MCP / `/api/context`.
@@ -117,6 +134,7 @@ _None open. The rate-limiter identity item is under Done._
 
 _Condensed, one line per item. Full detail lives in FEATURES.md and CHANGELOG.md. The section must stay, because vigil's own TASKS parser expects Done / In Progress / Todo._
 
+- [x] Done 2026-11-23: Post-deploy smoke fixed for the Cloudflare move: `/api/version` stamps the git HEAD on hand deploys, smoke polls vigil.nitsuah.io, `netlify.toml` marked rollback-only (#353). Connecting Workers Builds to the repo is a dashboard step, tracked on #353.
 - [x] Done 2026-10-28: Journeys review findings, 2026-10-09, all fixed: confirmed relationships under "Needs review" (#276, fixed in #333), relationship graph edges crossing node labels (#277, fixed in #323), Pages site not linking the live dashboard (#279, fixed in #328).
 - [x] Done 2026-10-24: Tasks card now leads with the highest-priority group (P0 → P3) and collapses the lower-priority groups (#275).
 - [x] Done 2026-10-15: Showcase rollout: Pages + `/brag` spots live for vhs, skyview and nitsuah-io, Actions PRs on for vigil, fire and motor-pool (showcase board scan 2026-10-15).

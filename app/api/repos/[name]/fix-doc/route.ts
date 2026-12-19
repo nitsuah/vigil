@@ -49,6 +49,9 @@ export async function POST(
         // If content is provided from modal (edited), use it directly, but only
         // if the caller-supplied path matches the approved mapping for this doc
         // type. Reject anything else (CWE-22: path traversal / arbitrary write).
+        if (providedContent !== undefined && providedContent !== null && typeof providedContent !== 'string') {
+            return NextResponse.json({ error: 'content must be a string' }, { status: 400 });
+        }
         let content = providedContent;
         let targetPath = providedPath;
         let templateFilename: string | undefined;

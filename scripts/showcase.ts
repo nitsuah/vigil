@@ -14,13 +14,16 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { writeAtomic } from '../lib/atomic-write';
+import { assertParentInside, ensureDirInside, readFileInside, writeAtomic } from '../lib/atomic-write';
 import { detectVisualDocs, findVisualAssets, visualAutomation } from '../lib/visual-docs';
 import {
+    auditRowLabel,
     auditShowcase,
     classifyElements,
     detectShowcaseFiles,
     findPagesHtml,
+    featuresCoverageCell,
+    gitInspectArgs,
     injectExpandKit,
     isBrandWorkflow,
     isScreenshotWorkflow,
@@ -29,6 +32,7 @@ import {
     unresolvedPagesUploads,
     parseFeatures,
     repoNameFromRemote,
+    resolveFeaturesChanged,
     scaffoldSpots,
     SPOTS_MANIFEST,
     type ShowcaseAudit,
@@ -52,7 +56,11 @@ function listFiles(root: string): string[] {
 }
 
 const read = (root: string, rel: string): string | null => {
-    try { return fs.readFileSync(path.join(root, rel), 'utf8'); } catch { return null; }
+    try { return readFileInside(root, rel); } catch (e) {
+        // Files under promo/ feed the manifest, so anything but "missing" there stops the run.
+        if (rel.startsWith('promo/') && (e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+        return null;
+    }
 };
 
 /**
@@ -61,7 +69,7 @@ const read = (root: string, rel: string): string | null => {
  */
 function repoName(root: string): string {
     try {
-        const url = execFileSync('git', ['-c', 'safe.directory=*', '-C', root, 'remote', 'get-url', 'origin'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+        const url = execFileSync('git', [...gitInspectArgs(root), 'remote', 'get-url', 'origin'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
         const name = repoNameFromRemote(url);
         if (name) return name;
     } catch { /* no git binary (the test image has none), not a checkout, or no origin */ }
@@ -78,7 +86,7 @@ function repoName(root: string): string {
 
 function gitDate(root: string, rel: string): string | null {
     try {
-        return execFileSync('git', ['-c', 'safe.directory=*', '-C', root, 'log', '-1', '--format=%cI', '--', rel], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
+        return execFileSync('git', [...gitInspectArgs(root), 'log', '-1', '--no-show-signature', '--format=%cI', '--', rel], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
     } catch { return null; }
 }
 
@@ -94,7 +102,7 @@ interface RepoScan {
     pagesDirs: string[];
 }
 
-function scan(root: string): RepoScan {
+function scan(root: string, featuresChangedFlag?: string): RepoScan {
     const fileList = listFiles(root);
     const readme = read(root, 'README.md');
     const vd = detectVisualDocs(fileList, readme);
@@ -135,7 +143,7 @@ function scan(root: string): RepoScan {
         files,
         manifest,
     });
-    const featuresChanged = featuresPath ? gitDate(root, featuresPath) : null;
+    const featuresChanged = resolveFeaturesChanged(featuresChangedFlag, featuresPath ? gitDate(root, featuresPath) : null);
     if (featuresPath && !featuresChanged && manifest?.spots.some(s => s.rendered)) {
         notes.push({ code: 'spot-stale-unchecked', message: "No git history available, so spots weren't checked against the last FEATURES.md change." });
     }
@@ -151,7 +159,7 @@ function scan(root: string): RepoScan {
         brandWorkflows,
         notes,
     });
-    return { name: path.basename(path.resolve(root)), root, fileList, featuresPath, audit, manifest, screenshots, pagesDirs };
+    return { name: auditRowLabel(manifest, path.basename(path.resolve(root))), root: path.resolve(root), fileList, featuresPath, audit, manifest, screenshots, pagesDirs };
 }
 
 /** Repo names from the "Tracked" table in stash's scope.md (first column). */
@@ -163,6 +171,11 @@ function scopeRepos(scopePath: string): string[] {
 
 const ICON: Record<string, string> = { ci: '●', tracked: '●', deployed: '●', static: '◐', untracked: '◐', orphaned: '✖', missing: '·' };
 
+function displayName(s: RepoScan, scans: RepoScan[]): string {
+    const duplicates = scans.filter(other => other.name === s.name);
+    return duplicates.length > 1 ? `${s.name} (${s.root})` : s.name;
+}
+
 function printTable(scans: RepoScan[]) {
     const head = ['repo', 'screenshots', 'diagrams', 'videos', 'pages', 'features', 'gaps'];
     const rows = scans.map(s => {
@@ -170,8 +183,8 @@ function printTable(scans: RepoScan[]) {
         const cell = (v: string) => `${ICON[v] ?? '?'} ${v}`;
         const errs = s.audit.gaps.filter(g => g.severity === 'error').length;
         const warns = s.audit.gaps.filter(g => g.severity === 'warn').length;
-        return [s.name, cell(e.screenshots), cell(e.diagrams), cell(e.videos), cell(e.pages),
-            c.features ? `${c.withVisual + c.exempt}/${c.features}` : '-', `${errs}E ${warns}W`];
+        return [displayName(s, scans), cell(e.screenshots), cell(e.diagrams), cell(e.videos), cell(e.pages),
+            featuresCoverageCell(c), `${errs}E ${warns}W`];
     });
     const w = head.map((h, i) => Math.max(h.length, ...rows.map(r => r[i].length)));
     const line = (r: string[]) => r.map((v, i) => v.padEnd(w[i])).join('  ');
@@ -180,13 +193,25 @@ function printTable(scans: RepoScan[]) {
     rows.forEach(r => console.log(line(r)));
 }
 
-function printGaps(s: RepoScan) {
-    if (!s.audit.gaps.length) { console.log(`\n${s.name}: no gaps`); return; }
-    console.log(`\n${s.name}`);
+function printGaps(s: RepoScan, scans: RepoScan[]) {
+    const label = displayName(s, scans);
+    if (!s.audit.gaps.length) { console.log(`\n${label}: no gaps`); return; }
+    console.log(`\n${label}`);
     for (const g of s.audit.gaps) console.log(`  ${g.severity.padEnd(5)} ${g.code.padEnd(24)} ${g.message}`);
 }
 
+/** Run apply; if a write is refused partway, list what this run already wrote before failing. */
 function apply(root: string, dryRun: boolean, productFlag?: string) {
+    const written: string[] = [];
+    try {
+        applyChanges(root, dryRun, productFlag, written);
+    } catch (e) {
+        if (written.length) console.log(['written before the error:', ...written.map(w => `  ${w}`)].join('\n'));
+        throw e;
+    }
+}
+
+function applyChanges(root: string, dryRun: boolean, productFlag: string | undefined, written: string[]) {
     const s = scan(root);
     // The table keeps the directory name; a local remote can lag a GitHub rename (ats-fill's still says auto-apply-plugin).
     const product = productFlag ?? repoName(root);
@@ -198,7 +223,12 @@ function apply(root: string, dryRun: boolean, productFlag?: string) {
         const next = injectExpandKit(html);
         if (next !== html) {
             changes.push(`${p}: added expand kit`);
-            if (!dryRun) writeAtomic(path.join(root, p), next);
+            if (!dryRun) {
+                const target = path.join(root, p);
+                const realParent = assertParentInside(root, target);
+                writeAtomic(path.join(realParent, path.basename(target)), next);
+                written.push(p);
+            }
         }
     }
     if (s.featuresPath) {
@@ -228,8 +258,9 @@ function apply(root: string, dryRun: boolean, productFlag?: string) {
         if (after !== before) {
             changes.push(`${SPOTS_MANIFEST}: ${before ? 'updated' : 'created'} (${next.features.length} features)`);
             if (!dryRun) {
-                fs.mkdirSync(path.join(root, 'promo'), { recursive: true });
-                writeAtomic(path.join(root, SPOTS_MANIFEST), JSON.stringify(next, null, 2) + '\n');
+                const promoDir = ensureDirInside(root, 'promo');
+                writeAtomic(path.join(promoDir, path.basename(SPOTS_MANIFEST)), JSON.stringify(next, null, 2) + '\n');
+                written.push(SPOTS_MANIFEST);
             }
         }
     } else {
@@ -248,7 +279,10 @@ function main(argv: string[]) {
         const i = rest.indexOf(name);
         return i >= 0 ? rest[i + 1] : undefined;
     };
-    const valueIdx = new Set(['--root', '--scope', '--product'].map(n => rest.indexOf(n) + 1).filter(i => i > 0));
+    const valueIdx = new Set(['--root', '--scope', '--product', '--features-changed'].flatMap(n => {
+        const i = rest.indexOf(n);
+        return i >= 0 ? [i + 1] : [];
+    }).filter(i => i > 0));
     let dirs = rest.filter((a, i) => !a.startsWith('--') && !valueIdx.has(i));
 
     if (cmd === 'apply') {
@@ -260,12 +294,18 @@ function main(argv: string[]) {
         return;
     }
     if (cmd !== 'audit') {
-        console.log('usage: showcase audit [dir...] [--root DIR --scope scope.md] [--json]\n       showcase apply <dir> [--dry-run] [--product NAME]');
+        console.log('usage: showcase audit [dir...] [--root DIR --scope scope.md] [--features-changed YYYY-MM-DD] [--json]\n       showcase apply <dir> [--dry-run] [--product NAME]');
         process.exitCode = cmd ? 1 : 0;
         return;
     }
     const root = opt('--root');
     const scope = opt('--scope');
+    const featuresChangedFlag = opt('--features-changed');
+    if (rest.some(a => a === '--features-changed' || a.startsWith('--features-changed='))) {
+        if (!featuresChangedFlag || featuresChangedFlag.startsWith('-')) {
+            throw new Error('--features-changed needs a date like 2026-10-08');
+        }
+    }
     if (scope) dirs = [...dirs, ...scopeRepos(scope).map(n => path.join(root ?? path.dirname(scope), n))];
     if (!dirs.length) dirs = ['.'];
     const scans: RepoScan[] = [];
@@ -275,14 +315,14 @@ function main(argv: string[]) {
             process.exitCode = 1; // a passing audit must mean every requested repo was checked
             continue;
         }
-        scans.push(scan(d));
+        scans.push(scan(d, featuresChangedFlag));
     }
     if (flags.has('--json')) {
-        console.log(JSON.stringify(scans.map(s => ({ repo: s.name, ...s.audit })), null, 2));
+        console.log(JSON.stringify(scans.map(s => ({ repo: s.name, root: s.root, ...s.audit })), null, 2));
         return;
     }
     printTable(scans);
-    scans.forEach(printGaps);
+    scans.forEach(s => printGaps(s, scans));
     if (scans.some(s => s.audit.gaps.some(g => g.severity === 'error'))) process.exitCode = 1;
 }
 

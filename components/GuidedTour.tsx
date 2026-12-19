@@ -1,16 +1,33 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { tourSteps } from './guided-tour/tour-steps';
+import { tourSteps, quickTourSteps } from './guided-tour/tour-steps';
+import { readTourState, writeTourState } from '@/lib/tour-state';
 import { TourOverlay } from './guided-tour/TourOverlay';
 import { TourTooltip } from './guided-tour/TourTooltip';
 
 interface GuidedTourProps {
   onClose: () => void;
+  /** Pick up a partial run where it stopped. */
+  resume?: boolean;
 }
 
-export default function GuidedTour({ onClose }: GuidedTourProps) {
-  const [currentStep, setCurrentStep] = useState(0);
+/** The first match that is actually rendered: phones and desktops each have their own copy. */
+function findTarget(selector: string): Element | null {
+  const matches = Array.from(document.querySelectorAll(selector));
+  return matches.find((el) => {
+    const { width, height } = el.getBoundingClientRect();
+    return width > 0 && height > 0;
+  }) ?? null;
+}
+
+export default function GuidedTour({ onClose, resume = false }: GuidedTourProps) {
+  const [saved] = useState(() => (resume ? readTourState() : {}));
+  const [mode, setMode] = useState<'quick' | 'full'>(saved.mode ?? 'quick');
+  const steps = mode === 'full' ? tourSteps : quickTourSteps;
+  const [currentStep, setCurrentStep] = useState(() => Math.min(Math.max(saved.step ?? 0, 0), steps.length - 1));
+  // Steps change only on a click unless the visitor asks for auto-play.
+  const [autoPlay, setAutoPlay] = useState(false);
   const [tooltipPosition, setTooltipPosition] = useState({ top: 0, left: 0 });
   const [highlightRect, setHighlightRect] = useState<DOMRect | null>(null);
   const [isAutoAdvancing, setIsAutoAdvancing] = useState(false);
@@ -20,13 +37,15 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
   const clickWaitTimerRef = useRef<NodeJS.Timeout | null>(null);
   const pendingTimersRef = useRef<NodeJS.Timeout[]>([]);
   const tooltipHeightRef = useRef(220);
+  // Which way the visitor is moving, so a skipped step keeps going that way.
+  const directionRef = useRef<1 | -1>(1);
 
-  const step = tourSteps[currentStep];
+  const step = steps[currentStep];
   const isFirstStep = currentStep === 0;
-  const isLastStep = currentStep === tourSteps.length - 1;
+  const isLastStep = currentStep === steps.length - 1;
 
   const startAutoAdvance = useCallback(() => {
-    if (!isFirstStep && !isLastStep) {
+    if (autoPlay && !isLastStep) {
       setIsAutoAdvancing(true);
       setCountdown(3);
 
@@ -37,11 +56,12 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
       autoAdvanceTimerRef.current = setTimeout(() => {
         if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
         countdownIntervalRef.current = null;
+        directionRef.current = 1;
         setCurrentStep((prev) => prev + 1);
         setIsAutoAdvancing(false);
       }, 3000);
     }
-  }, [isFirstStep, isLastStep]);
+  }, [autoPlay, isLastStep]);
 
   const clearTimers = useCallback(() => {
     if (autoAdvanceTimerRef.current) {
@@ -69,15 +89,16 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
   }, []);
 
   const updateHighlight = useCallback(() => {
-    const element = document.querySelector(step.target);
+    const element = findTarget(step.target);
     if (!element) {
-      if (step.id === 'welcome') {
-        const w = Math.min(400, window.innerWidth - 32);
-        setTooltipPosition({
-          top: Math.max(100, window.innerHeight / 3 - 100),
-          left: Math.max(16, window.innerWidth / 2 - w / 2),
-        });
-      }
+      // Nothing on screen to point at: show the step in the middle, unhighlighted.
+      setHighlightRect(null);
+      const w = Math.min(400, window.innerWidth - 32);
+      const lowest = window.innerHeight - tooltipHeightRef.current - 10;
+      setTooltipPosition({
+        top: Math.max(10, Math.min(Math.max(100, window.innerHeight / 3 - 100), lowest)),
+        left: Math.max(16, window.innerWidth / 2 - w / 2),
+      });
       return;
     }
 
@@ -111,7 +132,7 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
     top = Math.max(10, Math.min(top, window.innerHeight - tooltipHeight - 10));
     left = Math.max(10, Math.min(left, window.innerWidth - tooltipWidth - 10));
     setTooltipPosition({ top, left });
-  }, [step.target, step.id, step.position]);
+  }, [step.target, step.position]);
 
   // Keep a stable ref so handleTooltipMeasure can call the latest updateHighlight
   // without being in its dependency array (which would break memoization).
@@ -122,6 +143,28 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
     tooltipHeightRef.current = height;
     updateHighlightRef.current();
   }, []);
+
+  /**
+   * Shows the current step. A target that is still missing or zero-size after a
+   * short wait (reports load lazily) skips the step instead of pointing at nothing.
+   */
+  const showStep = useCallback((): void => {
+    const attempt = (retries: number): void => {
+      if (step.target !== 'header' && !findTarget(step.target)) {
+        if (retries > 0) {
+          scheduleDelayed(() => attempt(retries - 1), 300);
+          return;
+        }
+        if (!isLastStep) {
+          setCurrentStep((prev) => Math.max(0, prev + directionRef.current));
+          return;
+        }
+      }
+      updateHighlight();
+      startAutoAdvance();
+    };
+    attempt(5);
+  }, [step.target, isLastStep, scheduleDelayed, updateHighlight, startAutoAdvance]);
 
   const clickAndWait = (selector: string, delay: number, then: () => void): boolean => {
     const el = document.querySelector(selector) as HTMLElement | null;
@@ -147,21 +190,9 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
     const firstRow = document.querySelector('tbody tr:first-child') as HTMLElement;
 
     if (['repo-name', 'health-score', 'docs-column', 'actions'].includes(step.id)) {
-      // On mobile the Docs column is CSS-hidden; skip the step so the tour
-      // doesn't highlight an invisible element.
-      if (step.id === 'docs-column') {
-        const docsEl = document.querySelector('[data-tour="docs"]');
-        if (docsEl && docsEl.getBoundingClientRect().width === 0) {
-          scheduleDelayed(() => setCurrentStep(prev => prev + 1), 50);
-          return cleanup;
-        }
-      }
-      if (firstRow && !document.querySelector('.grid')) {
+      if (firstRow && !document.querySelector('[data-report-toggle][aria-expanded="true"]')) {
         firstRow.click();
-        scheduleDelayed(() => {
-          updateHighlight();
-          startAutoAdvance();
-        }, 400);
+        scheduleDelayed(() => showStep(), 400);
         return cleanup;
       }
     }
@@ -172,21 +203,11 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
         const clicked = clickAndWait(
           '[data-tour="features-section"] div[class*="cursor-pointer"]',
           400,
-          () => {
-            updateHighlight();
-            startAutoAdvance();
-          }
+          () => showStep()
         );
         if (clicked) return cleanup;
       }
-      updateHighlight(); // eslint-disable-line react-hooks/set-state-in-effect
-      startAutoAdvance();
-      return cleanup;
-    }
-
-    if (step.id === 'roadmap' || step.id === 'tasks') {
-      updateHighlight();
-      startAutoAdvance();
+      showStep();
       return cleanup;
     }
 
@@ -200,10 +221,10 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
           clickAndWait(
             '[data-tour="documentation"] div[class*="cursor-pointer"]',
             400,
-            () => scheduleDelayed(() => { updateHighlight(); startAutoAdvance(); }, 100)
+            () => scheduleDelayed(() => showStep(), 100)
           );
         } else {
-          scheduleDelayed(() => { updateHighlight(); startAutoAdvance(); }, 100);
+          scheduleDelayed(() => showStep(), 100);
         }
       };
 
@@ -220,7 +241,7 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
     }
 
     if (step.id === 'best-practices' || step.id === 'testing') {
-      scheduleDelayed(() => { updateHighlight(); startAutoAdvance(); }, 100);
+      scheduleDelayed(() => showStep(), 100);
       return cleanup;
     }
 
@@ -234,10 +255,10 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
           clickAndWait(
             '[data-tour="community"] div[class*="cursor-pointer"]',
             400,
-            () => scheduleDelayed(() => { updateHighlight(); startAutoAdvance(); }, 100)
+            () => scheduleDelayed(() => showStep(), 100)
           );
         } else {
-          scheduleDelayed(() => { updateHighlight(); startAutoAdvance(); }, 100);
+          scheduleDelayed(() => showStep(), 100);
         }
       };
 
@@ -253,16 +274,6 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
       return cleanup;
     }
 
-    if (step.id === 'metrics' || step.id === 'issues') {
-      const sectionEl = document.querySelector(`[data-tour="${step.id}"]`);
-      if (!sectionEl) {
-        scheduleDelayed(() => setCurrentStep((prev) => prev + 1), 100);
-        return cleanup;
-      }
-      scheduleDelayed(() => { updateHighlight(); startAutoAdvance(); }, 100);
-      return cleanup;
-    }
-
     if (['add-repo', 'filters', 'sync-all'].includes(step.id)) {
       if (step.id === 'add-repo') {
         const communitySection = document.querySelector('[data-tour="community"]');
@@ -270,13 +281,12 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
           clickAndWait(
             '[data-tour="community"] div[class*="cursor-pointer"]',
             400,
-            () => { updateHighlight(); startAutoAdvance(); }
+            () => showStep()
           );
           return cleanup;
         }
       }
-      updateHighlight();
-      startAutoAdvance();
+      showStep();
       return cleanup;
     }
 
@@ -284,34 +294,60 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
       // The status rows only exist while the profile menu is open.
       const authEl = document.querySelector('[data-tour="auth-status"]');
       if ((!authEl || authEl.getBoundingClientRect().width === 0) && document.querySelector('[data-tour="profile-toggle"]')) {
-        clickAndWait('[data-tour="profile-toggle"]', 500, () => {
-          updateHighlight();
-          startAutoAdvance();
-        });
+        clickAndWait('[data-tour="profile-toggle"]', 500, () => showStep());
         return cleanup;
       }
     }
 
-    if (step.id === 'profile-close') {
-      updateHighlight();
-      return cleanup;
-    }
-
-    updateHighlight();
-    startAutoAdvance();
+    showStep();
 
     return cleanup;
-  }, [currentStep, step.id, updateHighlight, startAutoAdvance, clearTimers, scheduleDelayed]);
+  }, [currentStep, step.id, updateHighlight, showStep, clearTimers, scheduleDelayed]);
+
+  // Leaving early remembers where, so the intro can offer to resume.
+  const handleSkip = (): void => {
+    writeTourState({ tour: 'partial', mode, step: currentStep });
+    onClose();
+  };
+
+  // Escape skips wherever focus is, for example after a click on the backdrop.
+  const handleSkipRef = useRef(handleSkip);
+  useEffect(() => { handleSkipRef.current = handleSkip; });
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleSkipRef.current();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleToggleAutoPlay = (): void => {
+    clearTimers();
+    setIsAutoAdvancing(false);
+    setAutoPlay((on) => !on);
+  };
+
+  const handleFullTour = (): void => {
+    clearTimers();
+    directionRef.current = 1;
+    setMode('full');
+    setCurrentStep(0);
+  };
 
   const handleNext = (): void => {
     clearTimers();
     setIsAutoAdvancing(false);
+    directionRef.current = 1;
     if (isLastStep) {
       const profilePicture = document.querySelector('[data-tour="profile-toggle"]');
       const statusPillsVisible = document
         .querySelector('[data-tour="auth-status"]')
         ?.getBoundingClientRect().width;
       if (profilePicture && statusPillsVisible) (profilePicture as HTMLElement).click();
+      writeTourState({ tour: 'done' });
       onClose();
     } else {
       setCurrentStep(currentStep + 1);
@@ -321,12 +357,14 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
   const handlePrevious = (): void => {
     clearTimers();
     setIsAutoAdvancing(false);
+    directionRef.current = -1;
     if (currentStep > 0) setCurrentStep(currentStep - 1);
   };
 
   const handlePauseAutoAdvance = (): void => {
     clearTimers();
     setIsAutoAdvancing(false);
+    setAutoPlay(false);
   };
 
   return (
@@ -334,12 +372,14 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
       <TourOverlay
         highlightRect={highlightRect}
         stepId={step.id}
-        onSkip={onClose}
       />
       <TourTooltip
         step={step}
         currentStep={currentStep}
-        totalSteps={tourSteps.length}
+        totalSteps={steps.length}
+        autoPlay={autoPlay}
+        onToggleAutoPlay={handleToggleAutoPlay}
+        onFullTour={mode === 'quick' && isLastStep ? handleFullTour : undefined}
         isFirstStep={isFirstStep}
         isLastStep={isLastStep}
         isAutoAdvancing={isAutoAdvancing}
@@ -347,7 +387,7 @@ export default function GuidedTour({ onClose }: GuidedTourProps) {
         position={tooltipPosition}
         onNext={handleNext}
         onPrevious={handlePrevious}
-        onSkip={onClose}
+        onSkip={handleSkip}
         onPauseAutoAdvance={handlePauseAutoAdvance}
         onMeasure={handleTooltipMeasure}
       />

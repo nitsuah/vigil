@@ -95,6 +95,7 @@ export interface Repo {
   testing_status?: string;
   coverage_score?: number;
   ai_summary?: string;
+  ai_summary_generated_at?: string | null;
   last_commit_date?: string | null;
   open_prs?: number;
   prs_ready_count?: number;
@@ -146,4 +147,6 @@ export interface RepoDetails {
   bestPractices: BestPractice[];
   communityStandards: CommunityStandard[];
   securityConfig?: SecurityConfig;
+  /** Signed-out view: protections and alert counts were left out of the response. */
+  postureHidden?: boolean;
 }

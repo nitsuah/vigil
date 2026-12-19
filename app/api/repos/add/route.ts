@@ -74,25 +74,24 @@ export async function POST(request: NextRequest) {
         await grantRepoAccess(db, repoMeta.fullName, session.userId);
 
         // Ensure repo is visible and update repo type if provided
-        // Use repoMeta.name (from GitHub API) to ensure case-sensitive match
+        // Match on the owner-qualified full name: short names collide across owners.
         if (repoType && repoType !== 'unknown') {
             await db`
                 UPDATE repos 
                 SET repo_type = ${repoType}, is_hidden = FALSE
-                WHERE name = ${repoMeta.name}
+                WHERE full_name = ${repoMeta.fullName}
             `;
         } else {
             await db`
                 UPDATE repos 
                 SET is_hidden = FALSE
-                WHERE name = ${repoMeta.name}
+                WHERE full_name = ${repoMeta.fullName}
             `;
         }
 
         return NextResponse.json({ success: true, repo: repoMeta });
     } catch (error: unknown) {
         logger.warn('Error adding repo:', error);
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-        return NextResponse.json({ error: errorMessage }, { status: 500 });
+        return NextResponse.json({ error: 'Failed to add repository' }, { status: 500 });
     }
 }

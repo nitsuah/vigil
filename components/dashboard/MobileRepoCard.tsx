@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Fragment, useEffect, useMemo, useRef } from 'react';
+import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GitPullRequest,
   AlertCircle,
@@ -25,6 +25,7 @@ import { calculateDocHealth } from '@/lib/doc-health';
 import { getHealthGrade } from '@/lib/dashboard-utils';
 import { detectActivityState, ActivityState, MAINTENANCE_MODE_DAYS } from '@/lib/repo-signals';
 import { HealthBreakdown } from './repo-row/HealthBreakdown';
+import { DocStatusList } from './repo-row/DocStatusList';
 import { TypeEditor } from './repo-row/TypeEditor';
 import { TierEditor } from './repo-row/TierEditor';
 import type { RepoTier } from '@/lib/repo-tier';
@@ -50,6 +51,7 @@ interface MobileRepoCardProps {
   onGenerateSummary: () => void;
   onSyncSingleRepo: () => void;
   onUnhide?: () => void;
+  onDelete?: () => void;
   onOpenChat?: () => void;
   /** Writes a tier change into the dashboard's shared repo list. */
   onTierChange?: (tier: RepoTier | null) => void;
@@ -83,6 +85,7 @@ export function MobileRepoCard({
   onGenerateSummary,
   onSyncSingleRepo,
   onUnhide,
+  onDelete,
   onOpenChat,
   onTierChange,
 }: MobileRepoCardProps) {
@@ -104,6 +107,7 @@ export function MobileRepoCard({
   }, [details]);
 
   const blocked = repo.prs_blocked_count ?? 0;
+  const [showDocs, setShowDocs] = useState(false);
 
   // Mobile/half-width sync is a long-press on the refresh icon rather than a
   // plain tap — the actions row is dense enough here that a stray tap
@@ -150,6 +154,8 @@ export function MobileRepoCard({
         */}
         <button
           type="button"
+          data-tour="repo-name"
+          data-report-toggle
           aria-expanded={isExpanded}
           aria-controls={`mobile-card-details-${repo.name}`}
           aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${repo.name} card details`}
@@ -214,7 +220,7 @@ export function MobileRepoCard({
             </div>
 
             {/* Action buttons */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div data-tour="actions" className="flex items-center gap-1.5 shrink-0">
               {repo.ci_status && repo.ci_status !== 'unknown' && (
                 <a
                   href={`${repo.url}/actions`}
@@ -233,6 +239,7 @@ export function MobileRepoCard({
                 </a>
               )}
               {repo.is_hidden ? (
+                <>
                 <button
                   type="button"
                   onClick={() => onUnhide?.()}
@@ -241,6 +248,15 @@ export function MobileRepoCard({
                   <RefreshCw className="h-3 w-3" />
                   Restore
                 </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete?.()}
+                  className="pointer-events-auto px-2 py-0.5 bg-red-500/20 text-red-400 hover:bg-red-500/30 rounded text-xs font-bold transition-colors"
+                  title="Permanently delete this repository from Vigil"
+                >
+                  Delete
+                </button>
+                </>
               ) : (
                 <>
                   {onOpenChat && (
@@ -291,7 +307,7 @@ export function MobileRepoCard({
           {/* Row 2: health + alert badges + doc icons */}
           <div className="flex items-center gap-2 flex-wrap">
             {/* Health grade */}
-            <div className={`pointer-events-auto ${repo.is_hidden ? 'opacity-50 grayscale' : ''}`}>
+            <div data-tour="health-score" className={`pointer-events-auto ${repo.is_hidden ? 'opacity-50 grayscale' : ''}`}>
               {details ? (
                 <HealthBreakdown
                   repo={repo}
@@ -396,25 +412,36 @@ export function MobileRepoCard({
 
             {/* Doc status icons */}
             {!details && isLoadingDetails && (
-              <div className="flex items-center gap-1 animate-pulse ml-auto" aria-label="Loading docs">
+              <div data-tour="docs" className="flex items-center gap-1 animate-pulse ml-auto" aria-label="Loading docs">
                 {DOC_ICONS.map(({ type }) => (
                   <div key={type} className="h-3.5 w-3.5 rounded-full bg-slate-700/60" />
                 ))}
               </div>
             )}
             {docIconState && (
-              <div
-                className="pointer-events-auto flex items-center gap-1 ml-auto"
-                title={docHealth ? `Doc health: ${docHealth.score}%` : 'Doc status'}
+              <button
+                type="button"
+                data-tour="docs"
+                aria-expanded={showDocs}
+                aria-controls={showDocs ? `mobile-doc-status-${repo.name}` : undefined}
+                aria-label={showDocs ? 'Hide document status' : 'Show document status'}
+                onClick={() => setShowDocs((open) => !open)}
+                className="pointer-events-auto flex min-h-11 items-center gap-1 ml-auto px-1"
+                title={showDocs ? 'Hide document status' : docHealth ? `Doc health: ${docHealth.score}%` : 'Doc status'}
               >
-                {docIconState.map(({ type, Icon, label, color, exists, healthState }) => (
-                  <span key={type} title={`${label}: ${healthState}`}>
-                    <Icon className={`h-3.5 w-3.5 ${exists ? color : 'opacity-20'}`} />
-                  </span>
+                {docIconState.map(({ type, Icon, color, exists }) => (
+                  <Icon key={type} className={`h-3.5 w-3.5 ${exists ? color : 'opacity-20'}`} />
                 ))}
-              </div>
+                <span className="text-[11px] text-slate-400">Docs {showDocs ? '▲' : '▼'}</span>
+              </button>
             )}
           </div>
+
+          {showDocs && details && (
+            <div id={`mobile-doc-status-${repo.name}`} className="pointer-events-auto rounded border border-slate-700 bg-slate-900/80 px-2 py-1">
+              <DocStatusList docStatuses={details.docStatuses} />
+            </div>
+          )}
 
           {repo.description && !repo.is_hidden && (
             <p className="text-xs text-slate-500 truncate">{repo.description}</p>
@@ -433,6 +460,7 @@ export function MobileRepoCard({
           bestPractices={details.bestPractices}
           communityStandards={details.communityStandards}
           aiSummary={repo.ai_summary}
+          aiSummaryGeneratedAt={repo.ai_summary_generated_at}
           isAuthenticated={isAuthenticated}
           stars={repo.stars}
           forks={repo.forks}
@@ -467,6 +495,7 @@ export function MobileRepoCard({
           onGenerateSummary={onGenerateSummary}
           generatingSummary={generatingSummary === repo.name}
           securityConfig={details.securityConfig}
+          postureHidden={details.postureHidden}
           isMobile
           onBack={onToggleExpanded}
         />

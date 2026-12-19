@@ -81,7 +81,7 @@ describe('GET /api/repo-details/[name]', () => {
 
     it('returns 401 when unauthenticated and repo is not a default', async () => {
         mockAuth.mockResolvedValue(null);
-        const db = makeDb([{ ...fakeRepo, name: 'private-repo' }]);
+        const db = makeDb([{ ...fakeRepo, name: 'private-repo', full_name: 'o/private-repo' }]);
         mockGetNeonClient.mockReturnValue(db as never);
 
         const res = await GET(makeRequest('private-repo'), { params: Promise.resolve({ name: 'private-repo' }) });
@@ -197,5 +197,47 @@ describe('GET /api/repo-details/[name]', () => {
             secretScanningEnabled: 'unknown',
             secretScanningAlertCount: 2,
         });
+    });
+
+    it('picks the visible row when a same-named private repo shares the short name', async () => {
+        mockAuth.mockResolvedValue(null);
+        const privateRow = { ...fakeRepo, id: 'priv-1', full_name: 'other/vigil', private_repo: true };
+        const db = makeDb([privateRow, { ...fakeRepo, id: 'pub-1' }]);
+        mockGetNeonClient.mockReturnValue(db as never);
+
+        const res = await GET(makeRequest('vigil'), { params: Promise.resolve({ name: 'vigil' }) });
+        expect(res.status).toBe(200);
+        expect(JSON.stringify((await res.json()).repo ?? {})).not.toContain('priv-1');
+    });
+
+    it('rejects an anonymous caller when only a same-named non-default repo exists', async () => {
+        mockAuth.mockResolvedValue(null);
+        const db = makeDb([{ ...fakeRepo, full_name: 'other/vigil' }]);
+        mockGetNeonClient.mockReturnValue(db as never);
+
+        const res = await GET(makeRequest('vigil'), { params: Promise.resolve({ name: 'vigil' }) });
+        expect(res.status).toBe(401);
+    });
+
+    it('leaves protections and alert counts out of a signed-out response', async () => {
+        mockAuth.mockResolvedValue(null);
+        const db = makeDb([{ ...fakeRepo, vuln_alert_count: 4, vuln_critical_count: 1, security_last_checked: '2026-01-01' }]);
+        (db as unknown as Record<string, Mock>).transaction.mockResolvedValue([
+            [], [], [], [], [],
+            [{ practice_type: 'branch_protection', status: 'missing' }, { practice_type: 'ci_cd', status: 'healthy' }],
+            [{ standard_type: 'security', status: 'missing' }, { standard_type: 'license', status: 'healthy' }],
+        ]);
+        mockGetNeonClient.mockReturnValue(db as never);
+
+        const res = await GET(makeRequest('vigil'), { params: Promise.resolve({ name: 'vigil' }) });
+        const body = await res.json();
+
+        expect(res.status).toBe(200);
+        expect(body.postureHidden).toBe(true);
+        expect(body.securityConfig).toBeNull();
+        expect(body.bestPractices.map((p: { practice_type: string }) => p.practice_type)).toEqual(['ci_cd']);
+        expect(body.communityStandards.map((c: { standard_type: string }) => c.standard_type)).toEqual(['license']);
+        const leaked = Object.keys(body.repo).filter((k) => /security|vuln|dependabot|scanning/.test(k));
+        expect(leaked).toEqual([]);
     });
 });

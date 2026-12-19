@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Refactor: extract EmptyRepoState and DashboardTableHead from app/HomeDashboard.tsx. (#688)
+- Refactor: extract the logo and title cluster from components/Header.tsx into components/header/HeaderBrand.tsx. (#687)
+- Refactor: extract DocStatusDisplay from components/dashboard/RepoTableRow.tsx into repo-row/DocStatusDisplay.tsx. (#683)
+- Refactor: split lib/showcase.ts (503 lines) into lib/showcase-yaml.ts (YAML comment stripping and job block parsing utilities) and lib/showcase.ts re-exports them. (#699)
+- Refactor: split lib/best-practices.ts — extract branch protection utilities to lib/best-practices-protection.ts (mergeProtection, mergeRequiredFlag, mergeAllowFlag, ProtectionRules, RulesetRule, rulesetRulesToDetails). (#701)
+- Security: reject non-string file content in the PR helpers and fix-doc route before any allocation or GitHub call (GHSA-rggq-65h6-x3wx). Bugbash 2026-12-13 re-validated the other open advisories as already fixed on main.
+- Add unit tests for the OAuth config text helpers and MCP JSON-RPC helpers. (#674)
+- Harden visual-docs generation with read-only capture, trusted patch validation, and deterministic screenshot review evidence.
+- Add direct unit tests for the weekly-rollup portfolio helpers.
+- Refactor: split lib/best-practices.ts (770 lines) into focused modules under lib/best-practices/ (branch-protection, ruleset-matching, badge-detection, workflow-reader, actions-pr-permission). (#680)
+- Refactor: split lib/sync.ts (763 lines) into focused modules under lib/sync/ (repo-metadata, metrics-collector, doc-syncer, practice-checker, health-scorer). (#681)
+- Refactor: split hooks/useRepoActions.ts into hooks/repo-actions/ modules (PR creation, practice file helpers). (#682)
+
 > 🧭 [vigil](./README.md) · [Features](./FEATURES.md) · [Roadmap](./ROADMAP.md) · [Tasks](./TASKS.md) · **Changelog** · [Metrics](./METRICS.md) <!-- nav -->
 
 All notable changes to Vigil (formerly Overseer) will be documented in this file.
@@ -9,17 +24,132 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Fix: Fix All and its previews detect the repo stack from the repo root and no longer emit Node, Docker, vitest, eslint, pre-commit, CI or `.env` templates for a repo without a package.json, never a Dockerfile without a `start` script, and drop the npm block from the Dependabot template; skipped practices are returned with the reason.
+- Pages: pin the showcase `expand.js` script to an immutable commit with a subresource integrity hash.
+- Refactor: split `app/api/mcp/route.ts` into `lib/mcp/` (tool definitions, handlers, scopes, helpers) and `lib/github.test.ts` into four files by area; no behaviour change, pinned by `tests/mcp-characterization.test.ts`.
+- Fix: bundle scripts/visual-docs-readme.mjs into the template store, so the visual-docs best-practice fix reads it with readTemplate() and works on Cloudflare Workers (#658, #644).
+- Fix: add templates/.env.example (un-ignored in .gitignore) and point every env_template caller at it, so the Fix All preview, single fix and generation include an environment template (#655).
+- Fix: on Cloudflare Workers, the Fix All dialog again shows previews for template-backed practices; preview-templates reads templates from the bundled store (#651, #644).
+- Fix: single best-practice fixes, Fix All PR creation and best-practice generation read templates from the bundled store, so they work on Cloudflare Workers; fix-best-practice also points at the real docker/, gitignore/ and pre-commit/ template paths (#652, #644).
+- Fix: bundle templates/ into lib/templates.generated.json with a readTemplate() store so template reads work on Cloudflare Workers (#650, part of #644).
+- Fix: branch-protection "Fix in Settings" links include the repo owner (#645).
+- Fix: the individual best-practice Fix button sends the full owner/repo name to generate-best-practice, so it no longer fails with "Invalid repository owner or name" (#646).
+- CI: add PR and weekly full-history Semgrep/Gitleaks scans through the pinned shared security workflow.
+
+- Dependencies: minor and patch updates (14 packages, including `@anthropic-ai/sdk`, `openai`, `vitest` and the Cloudflare and Netlify adapters), with `package-lock.json` resynced (#636).
+- Security: override ws to ^8.23.0 (pinned older by the Cloudflare deploy tooling, GHSA-37g9-w4hg-h9qr).
+- CI: nightly journeys pin moved to nitsuah/.github#472: if the report upload fails, no issues are filed or closed.
+
+- Showcase audit: `--features-changed YYYY-MM-DD` overrides the git lookup, so spot staleness can be checked against a mounted worktree with no history (#604).
+- Showcase audit: each row is labelled from `promo/spots.json` `product`, falling back to the directory name (#603).
+- Showcase audit: the features column shows features with a visual over features that need one, plus the exempt count (#602).
+- CI: nightly journeys use the shared kit revision that runs tests and issue filing in separate jobs (nitsuah/.github#466). The bot publishing step fails on real git errors and refuses executable files.
+- Fix: sync and repo-details failures on Cloudflare Workers. Schema migrations run once per schema version behind a database lock instead of on every new isolate (concurrent requests deadlocked); the GitHub throttling plugin, whose queues were shared across requests, is removed, so a rate-limited request now fails instead of waiting up to 60s and retrying once; single-repo syncs run one at a time and report the failed step when the server returns an HTML error page.
+- Logging: logged errors now include their message and code, sync and repo-details failures name the repo, expected GitHub 304/403/404 probes and per-request sign-in lines are debug-only.
+
+- CI: nightly journeys call a pinned shared workflow, and pull request runs use a read-only job. Also, visual docs are generated by a read-only job; a separate job opens the bot PR with a SHA-pinned action.
+
+- CI: add a gated Cloudflare Workers deploy workflow (skipped unless `CLOUDFLARE_API_TOKEN` is set). YAML lives at `docs/github-workflows/deploy.yml` until a `workflow`-scoped token can install it under `.github/workflows/` (#581).
+
+- CI: run the risk guard from the trusted base-branch workflow after bootstrap.
+
+- CI: pull requests now run the shared risk guard check (`.github/workflows/risk-guard.yml`) (#527).
+
+### Added
+
+- Tests for the read-only open-issue snapshot collector, and `docs/ISSUE-COUNT-VERIFICATION.md` with the command to run it (#567).
+- Unit tests for `lib/ai-failover.ts`.
+- Unit tests for `lib/language-colors.ts`.
+- Unit tests for `lib/expandable-row-utils.ts`.
+- Unit tests for `lib/doc-health.ts`.
+- Unit tests for `lib/github-errors.ts`.
+- Unit tests for `lib/health-profiles.ts`.
+- Unit tests for the guided-tour step list.
+
 ### Fixed
 
-- **Security:** resolve minimatch dependabot alert (GHSA-g3hv-75wg-m249) by updating override to >=11.0.4 in package.json. (#708)
+- Journeys: refresh the phone and repo-detail screenshot baselines after the document-state labels changed.
+- The showcase audit no longer counts tech stack, deployment, community-standard files, tracked docs, market notes or "last updated" stamps as features; `promo/spots.json` drops 54 such entries and gains Priority-First Tasks Card and Nightly Journeys (#578).
+- A cut-off AI summary keeps a complete sentence that ends in an abbreviation such as "U.S." or "etc." (#574).
+- AI summaries show when they were generated, a failed generation no longer overwrites the saved summary, and an older cut-off summary is shown up to its last whole sentence (#574).
+- Signed-out visitors at an unknown address see the styled not-found page instead of the sign-in page (#575).
+
+- Dashboard sync (full and single-repo) no longer stalls on health checks. One repo's check needed more outbound requests than a Cloudflare Workers invocation allows, so these two flows now run it as three requests, reading files in bulk and batching database writes. Adding a repo, the GitHub webhook and loading the default repos still run every step in one request and can still hit that limit. Stale-branch counts work again.
+
+- Hidden repos can be restored again: push access confirmed by your GitHub token now grants it, since hidden repos are skipped by the sync that used to be the only source of grants.
+
+- Hidden repos have a Delete button that permanently removes them and their stored data from Vigil. It needs push access (or ownership of a repo GitHub no longer has). GitHub is untouched. The next sync adds back a repo that still exists on GitHub, is not archived and matches the current sync filters.
+
+- Report card titles and counters no longer split mid-word on laptop-width screens; header controls wrap to a second line when space runs out (#536).
+
+- Restored the visitor intro and short tour, the row expand button and other dead-end fixes, the mobile install-command wrap and the single security chip, which an out-of-date merge had removed (#536, #537).
+
+- The guided tour skips steps whose target is missing or hidden, finds the sync-all button and the mobile card's actions, and its security step points at the Security card (#569).
+
+- The health strip labels each value and shows one security chip; roadmap and task items render inline code and links; an AI summary cut off mid-sentence is no longer saved as finished (#536).
+- Desktop rows have a keyboard expand button; the empty dashboard includes its own sync control; the app has a styled not-found page; reports use fewer columns below 1280 px and larger touch targets on phones (#536).
+
+- Signed-out visitors get a dismissible intro with a legend and a tour button; the tour defaults to 5 manual steps, ignores backdrop clicks, can be resumed, and highlights the copy of a control that is on screen (#536).
+
+- Health strip chips explain themselves on tap or keyboard; document status shows each name and state in words, on phones too; the Metrics card says its values are self-reported from METRICS.md, counts them as values, and keeps full dates instead of the year (full dates appear after each repo's next sync) (#570, #571, #572, #573).
+- Cloudflare branch builds no longer fail at the preview step: `wrangler.jsonc` has an empty `previews` block.
+
+- The daily metrics sync now reaches every tracked repo on Workers Free, where it used to stop with "Too many subrequests" after a few. `POST /api/metrics/sync` syncs one batch within a counted budget of 40 subrequests (GitHub requests and Neon queries) and returns a repo-id cursor that `metrics-sync.yml` follows until `done`. A first backfill too large for one call resumes from the newest update it read. The workflow fails if any repo fails; because its log is public, private or unverified repos are shown by id and errors as categories (full detail stays in the Worker logs). Temporary `-ghsa-` advisory forks are no longer synced by this job or queued by the dashboard sync (#456).
+- Signed out, the header logo is a home link and AI summaries have no clear button; the sign-in page links back to the public demo; the Tasks counter keeps one total when done items are shown (#536).
+
+- Showcase page: stills recaptured with repo tiers; new stills for tier filtering, the AI before/after preview and the health trend; the videos' lack of speech and the vertical cut's burned-in captions are stated (#577, #579, #580).
+- Showcase page quick start lists the required settings and the local OAuth callback, splits configure from run, wraps long commands, embeds the visual-practices clip, and has readable small grey text (#537).
+- `FEATURES.md` matches the current guided-tour length and the sign-in rules for `/api/context` and `/api/mcp` (#536, #543).
+- The repo health-trend lookup works again for both short and full repository names.
+- API routes return a short, fixed message when a request fails; details go to the server log.
+- Signed-out demo views now show a sign-in note in place of the Security and Best Practices panels.
+
+- Bound large-repository health-sync pagination: PR review-thread follow-ups share a five-request budget, zombie branches stop at three pages, issue labels at two pages, and contributor scans at 100 results (#494).
+
+- Repository sync no longer sticks at "Step 1 of 2" on Cloudflare Workers: it is client-driven and chunked. `POST /api/sync-repos` lists and queues the repos, `POST /api/sync-repos/batch` does the awaited work (3 repos per metadata call, 1 per health call, inside the 50-subrequest cap), and the dashboard drives the loop with one retry per batch, skip-and-record on a second failure, cancel on unmount and resume after a reload. Runs left in `metadata` by the old background sync are restartable (#305).
+- The nightly PMO journeys mock `/api/pmo/journeys` in the demo fixture, so the Nightly Journeys section renders fixed rows instead of a load error; PMO and relationship-map baselines refreshed (#335, #336).
 
 ### Security
+
+- CI/deploy badge URL patterns (GitHub Actions, GitLab, CircleCI, Travis) are now linear, segment-based expressions instead of lazy wildcards.
+
+- Badge detection in README content now uses a linear-time scanner with input and tag-length caps (`lib/badge-scan.ts`) instead of backtracking regular expressions.
+- Anonymous context and repo-detail reads now match default repos by full name (owner-qualified), and agent task reads and receipts are scoped to the signed-in user's stable GitHub id instead of email. Sessions created before the stable id was captured must sign in again to use agent tasks; legacy receipts are claimed by matching email the first time their owner lists receipts.
+- `/api/mcp` rate limiting now keys on the platform-provided client address (`x-nf-client-connection-ip`, override with `MCP_CLIENT_IP_HEADER`), authenticates before counting successful requests, throttles failed authentication separately, and bounds its in-memory table.
+- `/api/mcp` rate limiting now keys on the platform-provided client address (`x-nf-client-connection-ip`, override with `MCP_CLIENT_IP_HEADER`, which must be a platform-set header; `cf-connecting-ip` is the fallback, and callers with neither share a stricter bucket), authenticates before counting successful requests, throttles failed authentication separately, and bounds its in-memory table.
+- `npm run showcase` no longer disables git's repository-ownership check or runs signature verification when reading a checkout's origin and commit dates; a foreign-owned checkout is inspected only with `SHOWCASE_TRUST_REPO=1` (that directory only), and pager/fsmonitor helpers are off.
+- Saved chat threads are keyed on the signed-in account's stable GitHub id instead of email; a session that is still loading or has no stable id keeps threads in memory only. Existing email-keyed threads migrate once.
+- Saved chat threads are keyed on the signed-in account's stable GitHub id instead of email; a session that is still loading or has no stable id keeps threads in memory only. Existing email-keyed threads migrate once, bound to the first account id that claims the email.
+- `/api/seed-defaults` now requires a signed-in session (no longer exempt from the login check) and no longer returns upstream error text.
+- `/api/seed-defaults` now requires a signed-in session (no longer exempt from the login check) and no longer returns upstream error text; each user may trigger a run once every five minutes.
+- Markdown previews only load images from an allowlist of hosts (`lib/safe-image.ts`); other images render as their alt text. An `img-src` Content-Security-Policy header (netlify.toml) enforces the same list.
+- Markdown previews only load images from an allowlist of hosts (`lib/safe-image.ts`); other images (including badges from hosts not on the list) now render as their alt text. An `img-src` Content-Security-Policy header (netlify.toml) enforces the same list; the policy must be mirrored in the Cloudflare config if the Cloudflare Workers move (#452) lands.
+- Repo grants now lapse after an hour unless re-verified against GitHub with the user's own token: due grants are re-checked (a bounded number, oldest first) when the dashboard lists repos, renewed on success and removed when GitHub no longer shows the repo.
+- Repo grants now lapse after an hour unless re-verified against GitHub with the user's own token: due grants are re-checked (a bounded number, oldest first) when the dashboard lists repos, renewed on success and removed only when GitHub answers not found (rate limits, abuse, SAML and retry-after responses are inconclusive). The pass runs after the response is sent, at most once every five minutes per user.
+
+- Changing shared repo settings (hide, unhide, type, summary, roadmap links) now requires a repo grant and targets the single granted repo by id; adding a repo updates settings by its full name.
 
 - **Fixed (critical):** the roadmap, tasks, features and metrics parsers no longer let a repository document run JavaScript on the server through a `---js` front-matter fence. Front matter is now parsed as YAML/JSON only (`lib/parsers/front-matter.ts`); other languages are treated as no front matter.
 
 - Per-tool authorization on `/api/mcp` and `/api/context` (#345): optional least-privilege keys via `MCP_SCOPED_KEYS` (scopes `repo:read`, `portfolio:read`, `security:read`, `relationships:read`, `relationships:write`); `MCP_API_KEY` stays the all-scope admin key; keys compared in constant time; an authenticated key lacking a tool's scope gets 403, unknown tools are denied; ACL matrix in docs/MCP.md.
 
 ### Added
+
+- Unit tests for `resolveDocTargetPath` (#498).
+- Unit tests for `detectTemplateLanguage` (#496).
+- Pure rollup logic for the Metrics tab (vigil#456, slice 1): `lib/metrics-rollup.ts` with `classifyAuthor`, `parseParentNumber`, `isoWeekOf`, `isoWeekRange`, and `computeWeeklyRollup`, plus unit tests in `lib/metrics-rollup.test.ts`. No I/O, so later slices (sync, API, UI) build on tested numbers. Parent numbers must be positive safe integers and `isoWeekRange` rejects nonexistent week labels (W00, W53 in 52-week years).
+
+- Delivery metrics tables for the Metrics tab (vigil#456): `gh_issues`, `gh_prs`, `weekly_rollups`, and `metrics_sync_state` in `database/schema.sql` with foreign keys to `repos`, check constraints on state/author_type, and indexes for time-series queries.
+
+- Daily delivery-metrics sync for the Metrics tab (vigil#456, slice 3): `lib/metrics-sync.ts` maps GitHub issues and PRs to rows, upserts them idempotently, rebuilds the weekly rollups from the earliest touched week, and keeps a per-repo `since=` cursor (advanced only after a successful run) with `lib/github-cache.ts` ETags. `POST /api/metrics/sync` (bearer `METRICS_SYNC_SECRET`, system `GITHUB_TOKEN`) is called daily by `.github/workflows/metrics-sync.yml`; the four metrics tables are now also in the runtime migrations (`lib/schema-migrations.ts`).
+
+- Metrics scorecard and overview API (vigil#456, slice 4): `lib/metrics-scorecard.ts` (`buildScorecard`: this week against the mean of the previous 4 weeks, good/bad direction per metric, bug inflow vs fix flag; `sumWeekly` for the portfolio series) and `GET /api/metrics/overview` returning `{ scorecard, series, repos, weeks, filters }` with `repos`, `label`, `authorType` and `weeks` filters. It lists only repos the viewer can open, like `/api/pmo/overview`.
+
+- `/metrics` page (vigil#456, slice 5): weekly scorecard, burn-up, opened-vs-closed and lead-time charts (inline SVG, no new dependency), a per-repo table, and repo / label / author-type / range filters kept in the URL for shareable links. `GET /api/metrics/overview` also returns `available` (the repos the viewer may filter on). A Metrics link sits next to PMO in the header.
+
+- Weekly metrics digest (vigil#456, slice 6): the portfolio `GET /api/context` now returns `metrics` (`week`, `scorecard`, and a markdown `digest` from `lib/metrics-digest.ts`) for the repos the caller can see, so the weekly state-of-the-union shows the same numbers as `/metrics`. If the metrics tables cannot be read, `metrics` is `null` and the rest of the context is unaffected.
+
+- Journeys health on repo details (last nightly run, flaky count, `@feature` coverage, open `bot:journey` / `bot:review` issues from the `bot/journeys` branch) and a PMO rollup that flags repos whose nightly journeys are red. Read server-side through the signed-in user's token (`/api/repos/[name]/journeys`, `/api/pmo/journeys`).
 
 - Security health badge ("Sec NN%") in the repo health row, scored with the same inputs as the Health Breakdown popup; "Sec —" when the repo has not been security-checked yet (vigil-340).
 
@@ -33,6 +163,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Changed:** skip all Netlify builds (site kept as rollback only; Cloudflare is primary) (#565).
+- **Changed:** dependencies refreshed (2026-11-13): the Dependabot minor/patch group (#441), then `next` and `eslint-config-next` 16.4.6 plus in-range minor/patch lockfile updates (`@anthropic-ai/sdk` 1.8, `openai` 7.56, `lucide-react` 1.72, `@playwright/test` 1.65 (journeys image moved to `playwright:v1.65.0-jammy` to match), Tailwind 4.3.5 and others). `npm audit` reports 0 vulnerabilities. Major bumps (ESLint 10, TypeScript 7, jsdom 31) are deferred.
+- Tests lock in that the visual-docs recipe PR is diagrams-only safe for repos with no UI.
 - **Changed:** `.nvmrc` is now `22`, matching `engines.node` (22.x), CI and the Dockerfile. Netlify builds read `.nvmrc`, so the production server handler was still being built and run on Node 20, which is end-of-life.
 - **Changed:** `netlify.toml` gains a production-only `ignore` command, so a push to `main` deploys only when something outside docs, tests, CI config or promo assets changed. Each production deploy costs 15 Netlify credits, and docs/test-only merges no longer spend them. Deploy previews are unaffected, and a missing `CACHED_COMMIT_REF` makes the check fail open so the build still runs.
 - `visual_docs` is now scored. Healthy means CI regenerates the screenshots and diagrams and the README embeds them. Each row (screenshots, diagrams, videos, Pages) shows its own grade. A row offers the recipe PR (which now includes `docs/VISUAL_DOCS_HOWTO.md`) when CI alone can fix it; otherwise it shows a `/promo` handoff with the repo path and inputs.
@@ -40,6 +173,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `/api/version` reports the real commit on Cloudflare Workers: the build falls back to `git rev-parse HEAD` when no CI commit variable is set, so a hand-run `npm run cf:deploy` no longer stamps the Worker `dev`. The post-deploy smoke workflow now polls `https://vigil.nitsuah.io` (it was still polling the retired Netlify site, which answers 503) and explains a `dev` timeout; `netlify.toml` is marked rollback-only (#353).
+- The link-preview image (`/og-1200x630.jpg`) and app icon (`/icon.svg`) no longer redirect to `/login`. The proxy matcher's asset exclusions use escaped dots, so look-alike paths still go through the login check. The MCP docs point at the current host (#454, #455).
+- Repository sync now reports `partial` for the detailed-health phase and overall completion when a non-fatal step (best practices, community standards, health score) fails for a repo, instead of `success` (#437). `syncRepo()` returns a `partialSteps` count; the repo-level failed count is unchanged and no error text is added to telemetry.
+- Unit tests no longer call the live Gemini API: `tests/gemini-health.test.ts` exercises the health-check logic (now `scripts/gemini-health-check.mjs`) through a fake client, and CI's unit-test step no longer receives `GEMINI_API_KEY`. The 10 s live probe was flaking main CI on slow or rate-limited responses; the live check is still `npm run test-gemini-health` in the Netlify build.
 - **Fixed:** a refused front-matter fence that sits behind a UTF-8 BOM is now dropped like any other (`lib/parsers/front-matter.ts`), and the parser tests assert that YAML/JSON bodies exclude their fence.
 - **Fixed:** `extractBadges` uses bounded character classes and caps its input at 100,000 characters, so a malformed README can no longer cause super-linear regex backtracking.
 
@@ -498,11 +635,7 @@ This file tracks all notable changes using Keep a Changelog format.
 
 CRITICAL FORMAT REQUIREMENTS:
 1. Use ## [Version] - YYYY-MM-DD for releases
-2. Use ## [Unreleased]
-
-### Fixed
-
-- **Security:** resolve minimatch dependabot alert (GHSA-g3hv-75wg-m249) by updating override to >=11.0.4 in package.json. (#708) for upcoming changes
+2. Use ## [Unreleased] for upcoming changes
 3. Group changes under: Added, Changed, Deprecated, Removed, Fixed, Security
 4. Keep entries concise and user-focused
 5. Link to issues/PRs where relevant

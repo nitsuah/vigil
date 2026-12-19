@@ -1,10 +1,9 @@
 "use client";
 
 import { signIn, signOut, useSession } from "next-auth/react";
-import { LogOut, Plus, Filter, X, RefreshCw, HelpCircle, LayoutDashboard, Menu, Settings, EyeOff } from "lucide-react";
+import { LogOut, Plus, Filter, X, RefreshCw, HelpCircle, LayoutDashboard, BarChart3, Menu, Settings, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { GithubIcon } from "@/components/icons/GithubIcon";
-import { VigilIcon } from "@/components/icons/VigilIcon";
 import Image from "next/image";
 import { getLanguageColor } from "@/lib/language-colors";
 import { useState } from "react";
@@ -13,6 +12,7 @@ import { REPO_TIERS, type TierFilter } from "@/lib/repo-tier";
 import { type SortField, type SortDirection } from "@/lib/repo-sort";
 import { useRateLimit, RateLimitDisplay } from "./RateLimitIndicator";
 import { ProfileMenu } from "./ProfileMenu";
+import { HeaderBrand } from "./header/HeaderBrand";
 
 interface HeaderProps {
     repoCount?: { filtered: number; total: number };
@@ -97,35 +97,7 @@ export default function Header(props: HeaderProps = {}) {
         {/* Main row */}
         <div className="flex items-center justify-between w-full">
             {/* Left Cluster */}
-            <div className="flex items-center gap-3">
-                {/* Vigil icon — doubles as sync trigger (full sync with RGB flair) */}
-                <button
-                    onClick={onSync}
-                    disabled={syncing}
-                    className="relative group/icon cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-200"
-                    title="Sync all repositories"
-                >
-                    <div className="relative p-1.5 rounded-lg bg-gradient-to-br from-indigo-600/10 to-purple-600/10 border border-indigo-500/20 group-hover/icon:border-indigo-400/50 group-hover/icon:from-indigo-600/20 group-hover/icon:to-purple-600/20 group-hover/icon:shadow-lg group-hover/icon:shadow-indigo-500/20 transition-all duration-200">
-                        {/* RGB animated glow ring */}
-                        <div className="absolute -inset-0.5 rounded-lg bg-gradient-to-r from-indigo-500 via-purple-500 to-fuchsia-500 opacity-0 group-hover/icon:opacity-30 transition-opacity duration-300 motion-safe:animate-[spin_3s_linear_infinite] blur" />
-                        <VigilIcon className={`h-6 w-6 text-indigo-300 group-hover/icon:text-indigo-200 transition-colors duration-200 relative z-10 ${syncing ? 'animate-spin drop-shadow-[0_0_8px_rgba(168,85,247,0.8)]' : 'motion-safe:animate-[pulse_2s_ease-in-out_infinite] drop-shadow-[0_0_4px_rgba(168,85,247,0.4)]'}`} />
-                    </div>
-                    {/* Sync all label on hover/focus */}
-                    <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-2 py-0.5 text-xs bg-slate-900 border border-indigo-500/30 rounded opacity-0 group-hover/icon:opacity-100 group-focus-visible/icon:opacity-100 transition-opacity duration-200 whitespace-nowrap text-indigo-300">
-                        Sync All
-                    </span>
-                </button>
-                <div className="flex flex-col leading-none gap-0.5">
-                    <h1 className="text-lg font-bold tracking-wide">
-                        <span className="bg-gradient-to-r from-indigo-300 via-purple-300 to-fuchsia-300 bg-clip-text text-transparent">
-                            Vigil
-                        </span>
-                    </h1>
-                    <span className="text-[9px] text-slate-500 tracking-widest uppercase font-medium hidden md:block">
-                        Repo Intelligence
-                    </span>
-                </div>
-            </div>
+            <HeaderBrand signedIn={!!session} syncing={syncing} onSync={onSync} />
 
             {/* Right Cluster — desktop only */}
             <div className="hidden md:flex items-center gap-3">
@@ -356,6 +328,7 @@ export default function Header(props: HeaderProps = {}) {
 
                 {/* PMO Link */}
                 {session && (
+                    <>
                     <Link
                         href="/pmo"
                         className="flex items-center gap-1.5 px-3 py-2 bg-slate-800/90 border border-slate-700 hover:border-indigo-500/50 hover:text-indigo-300 rounded-lg text-sm font-medium text-slate-300 transition-all duration-200"
@@ -364,6 +337,15 @@ export default function Header(props: HeaderProps = {}) {
                         <LayoutDashboard className="h-4 w-4" />
                         <span>PMO</span>
                     </Link>
+                    <Link
+                        href="/metrics"
+                        className="flex items-center gap-1.5 px-3 py-2 bg-slate-800/90 border border-slate-700 hover:border-indigo-500/50 hover:text-indigo-300 rounded-lg text-sm font-medium text-slate-300 transition-all duration-200"
+                        title="Delivery metrics"
+                    >
+                        <BarChart3 className="h-4 w-4" />
+                        <span>Metrics</span>
+                    </Link>
+                    </>
                 )}
 
                 {session ? (
@@ -416,6 +398,14 @@ export default function Header(props: HeaderProps = {}) {
                     >
                         <LayoutDashboard className="h-4 w-4" />
                         PMO
+                    </Link>
+                    <Link
+                        href="/metrics"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm font-medium text-slate-300"
+                    >
+                        <BarChart3 className="h-4 w-4" />
+                        Metrics
                     </Link>
                     {onOpenSettings && (
                         <button

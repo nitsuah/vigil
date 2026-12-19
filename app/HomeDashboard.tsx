@@ -3,29 +3,33 @@
 import { Toast } from '@/components/Toast';
 import { PRPreviewModal } from '@/components/PRPreviewModal';
 import GuidedTour from '@/components/GuidedTour';
+import { VisitorIntro } from '@/components/VisitorIntro';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import Header from '@/components/Header';
 import { RepoTableRow } from '@/components/dashboard/RepoTableRow';
+import { EmptyRepoState } from '@/components/dashboard/EmptyRepoState';
+import { DashboardTableHead } from '@/components/dashboard/DashboardTableHead';
 import { useRepos, useRepoDetails, useRepoExpansion, useRepoPolling } from '@/hooks/useDashboard';
 import { useRepoActions } from '@/hooks/useRepoActions';
 import { MobileRepoCard } from '@/components/dashboard/MobileRepoCard';
 import { useRepoFilters } from '@/hooks/useRepoFilters';
-import { useRepoChat } from '@/hooks/useRepoChat';
+import { useRepoChat, EPHEMERAL_CHAT_IDENTITY } from '@/hooks/useRepoChat';
 import { RepoChatPanel } from '@/components/chat/RepoChatPanel';
 import { SettingsModal } from '@/components/SettingsModal';
 import { resolveDocTargetPath } from '@/lib/doc-target-paths';
 import { detectRepoType, RepoType } from '@/lib/repo-type';
 import { byokPromptKey } from '@/lib/byok-prompt-key';
 import { ProgressToast, type SyncPhase } from '@/components/ProgressToast';
+import { driveSync, rememberSyncSession, recallSyncSession } from '@/lib/sync-driver';
 import type { Repo } from '@/types/repo';
 import type { RepoTier } from '@/lib/repo-tier';
 
 export default function Dashboard() {
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const [showHidden, setShowHidden] = useState(false);
   const { repos, setRepos, loading, refetch } = useRepos(showHidden);
-  const { repoDetails, loadingDetails, fetchRepoDetails } = useRepoDetails();
+  const { repoDetails, loadingDetails, fetchRepoDetails, invalidateRepoDetails } = useRepoDetails();
   const { expandedRepos, toggleRepo } = useRepoExpansion();
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -54,11 +58,17 @@ export default function Dashboard() {
   const toggleHealthExpanded = () => setExpandedHealth((v) => !v);
   const toggleDocsExpanded = () => setExpandedDocs((v) => !v);
   const [showTour, setShowTour] = useState(false);
+  const [resumeTour, setResumeTour] = useState(false);
   const [chatRepoName, setChatRepoName] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // One chat thread ("friend") per repo, persisted across sessions.
-  const { getThread, sendMessage, clearThread, dismissProposal, sendingRepo, error: chatError } = useRepoChat(session?.user?.email);
+  const { getThread, sendMessage, clearThread, dismissProposal, sendingRepo, error: chatError } = useRepoChat(
+    // Keyed on the stable account id. While the session loads, or when it has no id,
+    // threads stay in memory only (never the shared signed-out namespace).
+    sessionStatus === 'loading' ? EPHEMERAL_CHAT_IDENTITY : session ? (session.userId ?? EPHEMERAL_CHAT_IDENTITY) : null,
+    session?.user?.email,
+  );
 
   const {
     addingRepo,
@@ -76,6 +86,7 @@ export default function Dashboard() {
     handleAddRepo,
     handleRemoveRepo,
     handleRestoreRepo,
+    handleDeleteRepo,
     handleFixAllDocs,
     handleFixDoc,
     handleFixStandard,
@@ -105,6 +116,88 @@ export default function Dashboard() {
     clearFilters,
   } = useRepoFilters(repos);
 
+  // Only the most recent sync may touch the progress bar: a second "Sync All"
+  // can start while an older one is still running, and the older loop must not
+  // update or clear the newer bar. Aborting also stops the loop on unmount.
+  const activeSyncSessionRef = useRef<string | null>(null);
+  const syncAbortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
+  // Track the active run independently from the dismissible progress panel.
+  const [runActive, setRunActive] = useState(false);
+
+  // Pull the freshly synced data into the table (and any expanded rows).
+  const reloadAfterSync = async () => {
+    await refetch();
+    Array.from(expandedRepos).forEach(name => fetchRepoDetails(name, true));
+  };
+
+  // Calls the batch endpoint until the run ends. Nothing runs server-side
+  // after a response, so this loop is what makes the sync progress.
+  const driveSyncRun = async (sessionId: string, start: { cursor: number; phase: string }) => {
+    syncAbortRef.current?.abort();
+    const controller = new AbortController();
+    syncAbortRef.current = controller;
+    activeSyncSessionRef.current = sessionId;
+    setRunActive(true);
+    const isActive = () => activeSyncSessionRef.current === sessionId && !controller.signal.aborted;
+
+    const result = await driveSync({
+      sessionId,
+      start,
+      signal: controller.signal,
+      onProgress: (progress) => {
+        if (!isActive()) return;
+        setSyncProgress(prev => prev ? {
+          ...prev,
+          phase: progress.phase,
+          progress: progress.progressPercentage ?? 0,
+          currentRepo: progress.currentRepo || 'Processing...',
+          totalRepos: progress.totalRepos ?? prev.totalRepos,
+          completedRepos: progress.completedRepos ?? 0,
+        } : null);
+      },
+    });
+    if (!isActive()) return; // superseded or unmounted: leave the newer run's UI alone
+    // Keep the saved run after a recoverable failure (outage) so a reload can continue it;
+    // clear it once the run ended or can never advance.
+    if (result.status !== 'failed') rememberSyncSession(null);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('rate-limit-refresh'));
+    }
+    // A stopped sync still wrote the repos it finished; show them either way.
+    await reloadAfterSync();
+    if (isActive()) setRunActive(false);
+    const progress = result.progress;
+    const failed = progress?.failedRepos ?? 0;
+    // Leave the finished panel up briefly, then swap it for a one-line summary.
+    setTimeout(() => {
+      if (activeSyncSessionRef.current !== sessionId) return;
+      setSyncProgress(null);
+      if (result.status === 'complete') {
+        const total = progress?.totalRepos ?? 0;
+        setToastMessage(failed > 0
+          ? `Sync complete · ${Math.max(0, total - failed)} of ${total} repositories updated, ${failed} failed`
+          : `Sync complete · ${total} repositories updated`);
+      } else if (result.status === 'unauthorized') {
+        setToastMessage('Sync stopped: please sign in again, then run it again.');
+      } else if (result.status === 'lost') {
+        setToastMessage('That sync can no longer be continued. Run Sync again to start a new one.');
+      } else if (result.message && result.message !== 'Sync failed') {
+        // The server puts the reason (e.g. the rate-limit reset) in currentRepo.
+        setToastMessage(`Sync stopped: ${result.message}`);
+      } else {
+        setToastMessage('Sync failed. Check the server logs, then try again.');
+      }
+    }, 1500);
+  };
+
+  // The loop reports its own outcomes; this only catches an unexpected throw (e.g. the reload after a run).
+  const reportDriverError = () => {
+    setRunActive(false);
+    setSyncProgress(null);
+    setToastMessage('Sync stopped unexpectedly. Reload to continue it, or run Sync again.');
+  };
+
   const handleSync = async () => {
     try {
       setSyncing(true);
@@ -115,32 +208,32 @@ export default function Dashboard() {
       });
       if (res.ok) {
         const data = await res.json();
-        // Start progress tracking
-        if (data.sessionId) {
-          setSyncProgress({
-            sessionId: data.sessionId,
-            phase: 'metadata',
-            progress: 0,
-            currentRepo: 'Starting...',
-            totalRepos: data.totalRepos,
-            completedRepos: 0,
-          });
-        }
+        // Navigated away while the start request was in flight: leave the queued run to be resumed later.
+        if (!mountedRef.current) return;
         // Refresh the rate-limit indicator right away; don't make it wait on
         // (or depend on) the repo list reload below.
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('rate-limit-refresh'));
         }
         if (data.sessionId) {
-          // The progress panel reports from here on; results reload when it completes.
-          pollSyncProgress(data.sessionId);
+          setSyncProgress({
+            sessionId: data.sessionId,
+            phase: data.phase ?? 'metadata',
+            progress: 0,
+            currentRepo: 'Starting...',
+            totalRepos: data.totalRepos,
+            completedRepos: 0,
+          });
+          // Remember the run so a reload resumes it.
+          rememberSyncSession(data.sessionId);
+          // The progress panel reports from here on; results reload when the loop ends.
+          driveSyncRun(data.sessionId, { cursor: 0, phase: data.phase ?? 'metadata' }).catch(reportDriverError);
         } else {
           await reloadAfterSync();
-          setToastMessage(data.message || 'Sync started');
+          setToastMessage(data.message || 'Sync queued');
         }
-
       } else {
-        const errorData = await res.json();
+        const errorData = await res.json().catch(() => ({}));
         setToastMessage(`Sync failed: ${errorData.error || 'Unknown error'}`);
       }
     } catch {
@@ -150,88 +243,54 @@ export default function Dashboard() {
     }
   };
 
-  // Only the most recent sync may touch the progress bar: a second "Sync All"
-  // can start while an older one is still polling (or giving up), and the older
-  // callbacks must not update or clear the newer bar.
-  const activeSyncSessionRef = useRef<string | null>(null);
-
-  // Pull the freshly synced data into the table (and any expanded rows).
-  const reloadAfterSync = async () => {
-    await refetch();
-    Array.from(expandedRepos).forEach(name => fetchRepoDetails(name, true));
-  };
-
-  const pollSyncProgress = async (sessionId: string) => {
-    activeSyncSessionRef.current = sessionId;
-    const isActive = () => activeSyncSessionRef.current === sessionId;
-    // A non-OK poll used to end polling silently and freeze the bar at 0% while
-    // the sync kept running. Retry through transient failures; after a run of
-    // them, drop the bar instead of showing a stuck one.
-    const MAX_FAILED_POLLS = 10;
-    let failedPolls = 0;
-    const retryOrGiveUp = () => {
-      if (!isActive()) return;
-      failedPolls += 1;
-      if (failedPolls < MAX_FAILED_POLLS) {
-        setTimeout(poll, 1000);
-      } else {
-        setSyncProgress(null);
-        setToastMessage('Sync is still running in the background; progress is unavailable. Refresh later to see results.');
-      }
-    };
-    const poll = async () => {
-      if (!isActive()) return;
+  // Resume a run interrupted by a reload or navigation. A run that is gone or
+  // was left by the old background sync (never advances) is dropped quietly.
+  useEffect(() => {
+    const sessionId = recallSyncSession();
+    if (!sessionId || sessionStatus !== 'authenticated') return;
+    if (activeSyncSessionRef.current) return;
+    let cancelled = false;
+    (async () => {
       try {
-        const res = await fetch(`/api/sync-progress?sessionId=${sessionId}`);
-        if (!isActive()) return;
-        // 401 won't clear by retrying: the session can't be matched to the sync's owner.
-        if (res.status === 401) {
-          setSyncProgress(null);
-          setToastMessage('Sync is running, but this session can\'t read its progress. Reload the page (or sign out and back in) to see results.');
-          return;
-        }
+        const res = await fetch(`/api/sync-progress?sessionId=${encodeURIComponent(sessionId)}`);
+        if (cancelled || activeSyncSessionRef.current) return; // a newer sync started meanwhile
         if (!res.ok) {
-          retryOrGiveUp();
+          if (res.status === 404 || res.status === 401) rememberSyncSession(null);
           return;
         }
-        failedPolls = 0;
         const progress = await res.json();
-        setSyncProgress(prev => prev ? {
-          ...prev,
-          phase: progress.phase ?? prev.phase,
-          progress: progress.progressPercentage ?? 0,
-          currentRepo: progress.currentRepo ?? 'Processing...',
-          totalRepos: progress.totalRepos ?? prev.totalRepos,
-          completedRepos: progress.completedRepos ?? 0,
-        } : null);
-
-        if (progress.phase !== 'complete' && progress.phase !== 'error') {
-          setTimeout(poll, 1000);
-        } else {
-          // Trigger rate limit refresh when sync completes
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('rate-limit-refresh'));
-          }
-          // A stopped sync still wrote the repos it finished; show them either way.
-          await reloadAfterSync();
-          // Leave the finished panel up briefly, then swap it for a one-line summary.
-          setTimeout(() => {
-            if (!isActive()) return;
-            setSyncProgress(null);
-            setToastMessage(progress.phase === 'complete'
-              ? `Sync complete · ${progress.totalRepos ?? 0} repositories updated`
-              // The server puts the reason (e.g. the rate-limit reset) in currentRepo.
-              : progress.currentRepo && progress.currentRepo !== 'Sync failed'
-                ? `Sync stopped: ${progress.currentRepo}`
-                : 'Sync failed. Check the server logs, then try again.');
-          }, 1500);
+        if (cancelled || activeSyncSessionRef.current) return; // a newer sync started meanwhile
+        if (progress.phase !== 'metadata' && progress.phase !== 'health') {
+          rememberSyncSession(null);
+          return;
         }
+        setSyncProgress({
+          sessionId,
+          phase: progress.phase,
+          progress: progress.progressPercentage ?? 0,
+          currentRepo: progress.currentRepo || 'Resuming...',
+          totalRepos: progress.totalRepos,
+          completedRepos: progress.completedRepos ?? 0,
+        });
+        driveSyncRun(sessionId, { cursor: progress.cursor ?? 0, phase: progress.phase }).catch(reportDriverError);
       } catch {
-        retryOrGiveUp();
+        // Leave the remembered run for the next load.
       }
+    })();
+    return () => { cancelled = true; };
+    // driveSyncRun only closes over refs and stable setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionStatus]);
+
+  // Stop the loop when the dashboard goes away; the run stays resumable.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      syncAbortRef.current?.abort();
+      activeSyncSessionRef.current = null;
     };
-    await poll();
-  };
+  }, []);
 
   const onAddRepoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -265,6 +324,11 @@ export default function Dashboard() {
     });
   }, [handleSyncSingleRepo, fetchRepoDetails]);
 
+  // A deleted repo's cached details must not resurface if a sync adds it back
+  const handleDeleteAndForget = async (repo: { name: string; full_name: string }): Promise<void> => {
+    if (await handleDeleteRepo(repo.name, repo.full_name)) invalidateRepoDetails(repo.name);
+  };
+
   // Poll expanded panels every 5 minutes: re-syncs the repo then re-fetches
   // detail data. The timer resets if the panel is collapsed before it fires.
   useRepoPolling(expandedRepos, handleSyncAndRefresh);
@@ -292,6 +356,8 @@ export default function Dashboard() {
     );
   }
 
+  const syncRunning = syncing || runActive;
+
   return (
     <>
       <Header
@@ -301,7 +367,7 @@ export default function Dashboard() {
         addRepoType={addRepoType}
         addingRepo={addingRepo}
         showFilters={showFilters}
-        syncing={syncing}
+        syncing={syncRunning}
         isAuthenticated={!!session}
         filterType={filterType}
         filterLanguage={filterLanguage}
@@ -322,19 +388,20 @@ export default function Dashboard() {
         onFilterForkChange={setFilterFork}
         onFilterTierChange={setFilterTier}
         onClearFilters={clearFilters}
-        onStartTour={() => setShowTour(true)}
+        onStartTour={() => { setResumeTour(false); setShowTour(true); }}
         showHidden={showHidden}
         onToggleHidden={() => setShowHidden(!showHidden)}
         onOpenSettings={() => setSettingsOpen(true)}
       />
       <div className="px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8 space-y-4 md:space-y-6">
+        {!session && <VisitorIntro onStartTour={(resume) => { setResumeTour(resume); setShowTour(true); }} />}
         {filteredRepos.length === 0 ? (
-          <div className="glass rounded-lg p-8 sm:p-12 text-center">
-            <p className="text-slate-400 text-lg">No repositories found</p>
-            <p className="text-slate-500 text-sm mt-2">
-              Click &quot;Sync Repos&quot; to fetch your GitHub repositories
-            </p>
-          </div>
+          <EmptyRepoState
+            hasRepos={repos.length > 0}
+            isSignedIn={!!session}
+            syncRunning={syncRunning}
+            onSync={handleSync}
+          />
         ) : (
           <div className="glass rounded-lg overflow-hidden">
             {/* Mobile card list — shown below md */}
@@ -361,6 +428,7 @@ export default function Dashboard() {
                   onGenerateSummary={() => handleGenerateSummary(repo.name)}
                   onSyncSingleRepo={() => handleSyncAndRefresh(repo.name)}
                   onUnhide={() => handleRestoreRepo(repo.name)}
+                  onDelete={() => handleDeleteAndForget(repo)}
                   onOpenChat={session ? () => setChatRepoName(repo.name) : undefined}
                   onTierChange={(tier) => handleTierChange(repo.id, tier)}
                 />
@@ -370,59 +438,11 @@ export default function Dashboard() {
             {/* Desktop table — shown at md and above */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full">
-                <thead className="bg-slate-800/50 border-b border-slate-700">
-                  <tr>
-                    <th
-                      className="px-3 md:px-6 py-3 md:py-4 text-left text-sm font-semibold text-slate-300"
-                      aria-sort={sortField === 'name' || sortField === 'tier' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
-                    >
-                      {/* The tier badge lives in this cell, so tier sorts from here too. */}
-                      <div className="flex items-center gap-4">
-                        <button
-                          onClick={() => handleSort('name')}
-                          className="flex items-center gap-2 hover:text-purple-400 transition-colors"
-                        >
-                          Repository
-                          {sortField === 'name' && (
-                            <span className="text-purple-400">{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                          )}
-                        </button>
-                        <button
-                          onClick={() => handleSort('tier')}
-                          className="flex items-center gap-2 text-xs text-slate-400 hover:text-purple-400 transition-colors"
-                        >
-                          Tier
-                          {sortField === 'tier' && (
-                            <span className="text-purple-400">{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                          )}
-                        </button>
-                      </div>
-                    </th>
-                    <th className="px-3 md:px-6 py-3 md:py-4 text-left text-sm font-semibold text-slate-300 hidden xl:table-cell">
-                      Description
-                    </th>
-                    <th
-                      className="px-3 md:px-6 py-3 md:py-4 text-left text-sm font-semibold text-slate-300"
-                      aria-sort={sortField === 'health' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
-                    >
-                      <button
-                        onClick={() => handleSort('health')}
-                        className="flex items-center gap-2 hover:text-purple-400 transition-colors"
-                      >
-                        Health
-                        {sortField === 'health' && (
-                          <span className="text-purple-400">{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                        )}
-                      </button>
-                    </th>
-                    <th className="px-3 md:px-6 py-3 md:py-4 text-left text-sm font-semibold text-slate-300 hidden sm:table-cell">
-                      Docs
-                    </th>
-                    <th className="px-3 md:px-6 py-3 md:py-4 text-left text-sm font-semibold text-slate-300">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
+                <DashboardTableHead
+                  sortField={sortField}
+                  sortDirection={sortDirection}
+                  onSort={handleSort}
+                />
                 <tbody className="divide-y divide-slate-800">
                   {filteredRepos.map((repo) => (
                     <RepoTableRow
@@ -450,6 +470,7 @@ export default function Dashboard() {
                       onGenerateSummary={() => handleGenerateSummary(repo.name)}
                       onSyncSingleRepo={() => handleSyncAndRefresh(repo.name)}
                       onUnhide={() => handleRestoreRepo(repo.name)}
+                      onDelete={() => handleDeleteAndForget(repo)}
                       onOpenChat={session ? () => setChatRepoName(repo.name) : undefined}
                       onTierChange={(tier) => handleTierChange(repo.id, tier)}
                     />
@@ -553,7 +574,7 @@ export default function Dashboard() {
           if (chatRepoName) dismissProposal(chatRepoName, messageId);
         }}
       />
-      {showTour && <GuidedTour onClose={() => setShowTour(false)} />}
+      {showTour && <GuidedTour resume={resumeTour} onClose={() => setShowTour(false)} />}
       {toastMessage && <Toast message={toastMessage} raised={!!syncProgress} onClose={() => setToastMessage(null)} />}
       {syncProgress && (
         <ProgressToast

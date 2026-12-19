@@ -4,6 +4,7 @@ import { GitHubClient } from '@/lib/github';
 import { getNeonClient } from '@/lib/db';
 import logger from '@/lib/log';
 import { syncRepo } from '@/lib/sync';
+import { HEALTH_STEPS, type HealthStep } from '@/lib/sync-batch';
 import { grantRepoAccess } from '@/lib/repo-access';
 import { normalizeRepoRow } from '@/lib/numeric';
 
@@ -11,6 +12,8 @@ export async function POST(
     request: NextRequest,
     props: { params: Promise<{ name: string }> }
 ) {
+    // For the failure log: which repo and step this request was for.
+    let target = 'unknown repo';
     try {
         const session = await auth();
         if (!session?.user) {
@@ -30,7 +33,14 @@ export async function POST(
             return NextResponse.json({ error: 'Repo name required' }, { status: 400 });
         }
 
-        // Fetch GitHub user
+        // The dashboard sends one request per step so each fits the Workers subrequest limit.
+        const requested = new URL(request.url).searchParams.get('step');
+        if (requested !== null && !(HEALTH_STEPS as readonly string[]).includes(requested)) {
+            return NextResponse.json({ error: 'Invalid step' }, { status: 400 });
+        }
+        const step = (requested ?? undefined) as HealthStep | undefined;
+        target = `${repoName} (step: ${step ?? 'all'})`;
+
         // Fetch GitHub user
         const { createOctokitClient } = await import('@/lib/githubClient');
         const octokit = createOctokitClient(accessToken);
@@ -62,7 +72,7 @@ export async function POST(
         }
 
         // Sync the repo
-        await syncRepo(repo, github, db);
+        await syncRepo(repo, github, db, step);
 
         // `repo` was just fetched with this user's own GitHub token, so
         // GitHub itself confirmed they can see it -- record that (CWE-639).
@@ -72,8 +82,7 @@ export async function POST(
         const [updatedRepo] = await db`SELECT * FROM repos WHERE name = ${repoName} LIMIT 1`;
         return NextResponse.json({ success: true, updatedRepo: normalizeRepoRow(updatedRepo) });
     } catch (error: unknown) {
-        logger.warn('Error syncing repo:', error);
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-        return NextResponse.json({ error: errorMessage }, { status: 500 });
+        logger.warn(`Error syncing ${target}:`, error);
+        return NextResponse.json({ error: 'Failed to sync repository' }, { status: 500 });
     }
 }

@@ -15,18 +15,17 @@ function isLocalhostHttpUrl(url: string | undefined): boolean {
     }
 }
 
-// Validate required environment variables
-if (!process.env.GITHUB_ID) {
-    throw new Error('Missing required environment variable: GITHUB_ID');
-}
-if (!process.env.GITHUB_SECRET) {
-    throw new Error('Missing required environment variable: GITHUB_SECRET');
-}
-if (!process.env.NEXTAUTH_SECRET) {
-    throw new Error('Missing required environment variable: NEXTAUTH_SECRET');
+// Validate required environment variables. Report them instead of throwing at
+// import: proxy.ts imports this module, so a throw here took down every route
+// (and `next build`, which has no runtime secrets on Cloudflare Workers Builds)
+// rather than only sign-in. Auth.js still refuses to sign anyone in without them.
+const REQUIRED_AUTH_ENV = ['GITHUB_ID', 'GITHUB_SECRET', 'NEXTAUTH_SECRET'] as const;
+const missingAuthEnv = REQUIRED_AUTH_ENV.filter((name) => !process.env[name]);
+if (missingAuthEnv.length && process.env.NEXT_PHASE !== 'phase-production-build') {
+    logger.error('Missing required auth environment variables; sign-in will fail:', missingAuthEnv);
 }
 
-logger.info('Initializing NextAuth with:', {
+logger.debug('Initializing NextAuth with:', {
     githubIdPresent: !!process.env.GITHUB_ID,
     githubSecretPresent: !!process.env.GITHUB_SECRET,
     nextauthSecretPresent: !!process.env.NEXTAUTH_SECRET,
@@ -52,7 +51,7 @@ if (publicUrl && !process.env.NEXTAUTH_URL) {
 if (process.env.NEXTAUTH_URL) {
     process.env.AUTH_URL = process.env.NEXTAUTH_URL;
     process.env.AUTH_REDIRECT_PROXY_URL = process.env.NEXTAUTH_URL;
-    logger.info('Forced AUTH_URL to match NEXTAUTH_URL:', process.env.NEXTAUTH_URL);
+    logger.debug('Forced AUTH_URL to match NEXTAUTH_URL:', process.env.NEXTAUTH_URL);
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
@@ -106,7 +105,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         },
         async redirect({ url, baseUrl }) {
             // Log redirect attempts to debug localhost issue
-            logger.info('Redirect callback', { url, baseUrl, env: process.env.NODE_ENV });
+            logger.debug('Redirect callback', { url, baseUrl, env: process.env.NODE_ENV });
             
             // Force use of NEXTAUTH_URL if baseUrl is localhost (dev mode issue)
             const isLocalhost = baseUrl.startsWith('http://localhost') || baseUrl.startsWith('https://localhost');

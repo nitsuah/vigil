@@ -7,6 +7,7 @@ import { RepositoryStatsSectionStatic } from './repo-details/RepositoryStatsSect
 import { TestingSection } from './repo-details/TestingSection';
 import { MetricsSection } from './repo-details/MetricsSection';
 import { IssuesSection } from './repo-details/IssuesSection';
+import { JourneysSection } from './repo-details/JourneysSection';
 import { AISummarySection } from './repo-details/AISummarySection';
 import { DocumentationSection } from './repo-details/DocumentationSection';
 import { BestPracticesSection } from './repo-details/BestPracticesSection';
@@ -53,6 +54,7 @@ interface ExpandableRowProps {
   bestPractices?: BestPractice[];
   communityStandards?: CommunityStandard[];
   aiSummary?: string;
+  aiSummaryGeneratedAt?: string | null;
   stars?: number;
   forks?: number;
   branches?: number;
@@ -87,6 +89,8 @@ interface ExpandableRowProps {
   onGenerateSummary?: () => void;
   generatingSummary?: boolean;
   securityConfig?: SecurityConfig;
+  /** Signed-out view: show a sign-in note instead of Best Practices and Security. */
+  postureHidden?: boolean;
   /** Rendered from MobileRepoCard (below the md breakpoint). Forces a single
    * vertically-scrollable column instead of the desktop sidebar + 3-col grid
    * layout — the grid's own sm:/lg: breakpoints are viewport-width based, so
@@ -109,6 +113,7 @@ function ExpandableRowContent({
   bestPractices = [],
   communityStandards = [],
   aiSummary,
+  aiSummaryGeneratedAt,
   stars,
   forks,
   branches,
@@ -143,6 +148,7 @@ function ExpandableRowContent({
   onGenerateSummary,
   generatingSummary = false,
   securityConfig,
+  postureHidden = false,
   isMobile = false,
   onBack,
 }: ExpandableRowProps): JSX.Element {
@@ -162,9 +168,11 @@ function ExpandableRowContent({
   // to viewport width and would still kick in a 2-col layout on a
   // half-width/tablet-width screen that is otherwise showing the mobile
   // card list.
+  // Three columns only from xl (1280px): beside the sidebar, lg left each card
+  // too narrow and clipped its header controls (#534).
   const sectionGridClass = isMobile
     ? 'flex flex-col gap-4'
-    : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5 lg:gap-6';
+    : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5 lg:gap-6 report-grid';
 
   return (
     <div className="p-4 md:p-6 bg-gradient-to-br from-slate-950/80 via-slate-900/60 to-slate-950/80 border-t border-slate-700/50">
@@ -172,19 +180,20 @@ function ExpandableRowContent({
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onBack(); }}
-          className="mb-4 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 text-sm font-medium hover:bg-slate-800 hover:text-slate-100 transition-colors"
+          className="mb-4 flex min-h-[44px] min-w-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 text-sm font-medium hover:bg-slate-800 hover:text-slate-100 transition-colors"
         >
           ← Back to repo list
         </button>
       )}
       {/* Main Layout: Repository Stats + Issues (left sidebar) + Content Grid (right) —
           on mobile this collapses into a single stacked column (see isMobile above). */}
-      <div className={isMobile ? 'flex flex-col gap-4' : 'flex flex-col md:flex-row gap-4 md:gap-6'}>
+      <div className={isMobile ? 'report-touch flex flex-col gap-4' : 'flex flex-col md:flex-row gap-4 md:gap-6'}>
         {/* Left Sidebar: AI Summary + Repository Stats + Issues + Metrics */}
         <div className={isMobile ? 'w-full space-y-4' : 'w-full md:w-60 lg:w-72 xl:w-80 md:shrink-0 space-y-4 md:space-y-6'}>
           {/* AI Summary - First in sidebar */}
           <AISummarySection
             aiSummary={aiSummaryDismissed ? undefined : aiSummary}
+            generatedAt={aiSummaryGeneratedAt}
             repoName={repoName}
             isAuthenticated={isAuthenticated}
             generatingSummary={generatingSummary}
@@ -258,16 +267,24 @@ function ExpandableRowContent({
             />
 
             {/* Best Practices */}
-            <BestPracticesSection
-              bestPractices={bestPractices}
-              repoName={repoName}
-              isAuthenticated={isAuthenticated}
-              onFixPractice={onFixPractice}
-              onFixAllPractices={onFixAllPractices}
-              isExpanded={row2Expanded}
-              onToggleExpanded={() => setRow2Expanded(!row2Expanded)}
-              data-tour="best-practices"
-            />
+            {postureHidden ? (
+              <div className="rounded-lg border border-slate-700/60 bg-slate-800/50 px-4 py-3">
+                <h4 className="text-sm font-semibold text-slate-200">Security and best practices</h4>
+                <p className="mt-1 text-xs text-slate-400">Sign in to see security posture.</p>
+              </div>
+            ) : (
+              <BestPracticesSection
+                bestPractices={bestPractices}
+                repoName={repoName}
+                fullName={githubFullNameFromUrl(repoUrl)}
+                isAuthenticated={isAuthenticated}
+                onFixPractice={onFixPractice}
+                onFixAllPractices={onFixAllPractices}
+                isExpanded={row2Expanded}
+                onToggleExpanded={() => setRow2Expanded(!row2Expanded)}
+                data-tour="best-practices"
+              />
+            )}
 
             {/* Testing */}
             <TestingSection
@@ -278,6 +295,14 @@ function ExpandableRowContent({
               metrics={metrics}
               isExpanded={row2Expanded}
               onToggleExpanded={() => setRow2Expanded(!row2Expanded)}
+            />
+
+            {/* Nightly journeys */}
+            <JourneysSection
+              repoName={repoName}
+              repoUrl={repoUrl}
+              isAuthenticated={isAuthenticated}
+              practiceStatus={bestPractices.find((p) => p.practice_type === 'journeys')?.status}
             />
 
             {/* Community Standards */}
@@ -293,12 +318,14 @@ function ExpandableRowContent({
             />
 
             {/* Security */}
-            <SecuritySection
-              securityConfig={securityConfig}
-              fullName={githubFullNameFromUrl(repoUrl)}
-              isExpanded={row3Expanded}
-              onToggleExpanded={() => setRow3Expanded(!row3Expanded)}
-            />
+            {!postureHidden && (
+              <SecuritySection
+                securityConfig={securityConfig}
+                fullName={githubFullNameFromUrl(repoUrl)}
+                isExpanded={row3Expanded}
+                onToggleExpanded={() => setRow3Expanded(!row3Expanded)}
+              />
+            )}
 
             {/* Metrics */}
             {metrics && metrics.length > 0 && (

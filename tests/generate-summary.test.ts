@@ -16,10 +16,12 @@ vi.mock('@/auth', () => ({
 
 vi.mock('@/lib/db', () => ({
   getNeonClient: vi.fn(),
+  ensureSchema: vi.fn(),
 }));
 
 // Per-repo access is covered in repo-access-guard.test.ts.
-vi.mock('@/lib/repo-access-guard', () => ({ denyIfNoRepoAccess: vi.fn().mockResolvedValue(null) }));
+const resolveWritableRepo = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/repo-access-guard', () => ({ resolveWritableRepo }));
 vi.mock('@/lib/github', () => ({
   GitHubClient: vi.fn(),
 }));
@@ -46,6 +48,7 @@ describe('Generate Summary API', () => {
   
   beforeEach(() => {
     vi.clearAllMocks();
+    resolveWritableRepo.mockResolvedValue({ repo: { id: 'r1', name: 'repo', full_name: 'owner/repo' } });
   });
   
   it('should reject unauthorized requests', async () => {
@@ -69,7 +72,9 @@ describe('Generate Summary API', () => {
       expires: new Date(Date.now() + 86400000).toISOString(),
     });
     
-    // Mock db as a function that returns empty array (no repos found)
+    resolveWritableRepo.mockResolvedValue({
+      response: new Response(JSON.stringify({ error: 'Repo not found' }), { status: 404 }),
+    });
     const mockDb = vi.fn().mockResolvedValue([]);
     mockGetNeonClient.mockReturnValue(mockDb as never);
     
@@ -102,7 +107,7 @@ describe('Generate Summary API', () => {
     const data = await response.json();
     
     expect(response.status).toBe(500);
-    expect(data.error).toContain('GitHub access token not found');
+    expect(data.error).toBe('Failed to generate summary');
   });
   
   it('should return error when no documentation files found', async () => {
@@ -141,8 +146,7 @@ describe('Generate Summary API', () => {
     
     // Mock db as a function with multiple calls (SELECT then UPDATE)
     const mockDb = vi.fn()
-      .mockResolvedValueOnce([{ full_name: 'owner/repo' }]) // SELECT query
-      .mockResolvedValueOnce(undefined); // UPDATE query
+      .mockResolvedValue([{ ai_summary_generated_at: '2026-11-28T00:00:00.000Z' }]); // UPDATE query
     mockGetNeonClient.mockReturnValue(mockDb as never);
     
     // Mock GitHubClient to return README
@@ -166,6 +170,8 @@ describe('Generate Summary API', () => {
     expect(response.status).toBe(200);
     expect(data.success).toBe(true);
     expect(data.summary).toBe('This is a test repository for unit testing.');
+    expect(data.generatedAt).toBe('2026-11-28T00:00:00.000Z');
+    expect(mockDb.mock.calls[0][0].join(' ')).toMatch(/ai_summary_generated_at\s*=\s*NOW\(\)\s*(?:,|WHERE\b)/i);
     expect(mockGenerateRepoSummary).toHaveBeenCalledWith('repo', {
       'README.md': '# Test Repo\n\nA test repository',
     });
@@ -199,6 +205,27 @@ describe('Generate Summary API', () => {
     
     expect(response.status).toBe(500);
     expect(data.error).toBe('Failed to generate summary (check API key)');
+  });
+
+  it('does not save a failure notice over the old summary', async () => {
+    mockAuth.mockResolvedValue({
+      user: { name: 'testuser' },
+      accessToken: 'mock-token',
+      expires: new Date(Date.now() + 86400000).toISOString(),
+    });
+    const mockDb = vi.fn();
+    mockGetNeonClient.mockReturnValue(mockDb as never);
+    mockGitHubClient.mockImplementation(function(this: Record<string, unknown>) {
+      this.getFileContent = vi.fn().mockResolvedValue('# Test Repo');
+    } as never);
+    mockGenerateRepoSummary.mockResolvedValue('Summary unavailable (AI Service Error)');
+
+    const request = new NextRequest('http://localhost:3000/api/repos/repo/generate-summary', { method: 'POST' });
+    const response = await POST(request, { params: Promise.resolve({ name: 'repo' }) });
+
+    expect(response.status).toBe(502);
+    // A rejected generation must not write either the summary or its freshness timestamp.
+    expect(mockDb).not.toHaveBeenCalled();
   });
 });
 

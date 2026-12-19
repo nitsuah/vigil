@@ -21,10 +21,11 @@ import { GET, POST } from '@/app/api/mcp/route';
 
 const AUTH = { Authorization: 'Bearer test-key-123' };
 
+let nextIp = 0;
 function post(body: unknown, headers: Record<string, string> = {}) {
   return new Request('http://localhost/api/mcp', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...AUTH, ...headers },
+    headers: { 'Content-Type': 'application/json', 'x-nf-client-connection-ip': `10.2.${Math.floor(nextIp / 250)}.${nextIp++ % 250}`, ...AUTH, ...headers },
     body: JSON.stringify(body),
   }) as never;
 }
@@ -51,6 +52,13 @@ describe('GET /api/mcp', () => {
 
   it('returns 405 to a Streamable HTTP client asking for an SSE stream', async () => {
     const req = new Request('http://localhost/api/mcp', { headers: { Accept: 'text/event-stream' } }) as never;
+    const res = await GET(req);
+    expect(res.status).toBe(405);
+    expect(res.headers.get('allow')).toBe('POST');
+  });
+
+  it('returns 405 for a mixed Accept header including SSE', async () => {
+    const req = new Request('http://localhost/api/mcp', { headers: { Accept: 'text/event-stream, application/json' } }) as never;
     const res = await GET(req);
     expect(res.status).toBe(405);
     expect(res.headers.get('allow')).toBe('POST');

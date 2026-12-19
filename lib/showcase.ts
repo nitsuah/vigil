@@ -9,10 +9,38 @@
  * dashboard; scripts/showcase.ts adds file contents for audit/apply.
  */
 
-export const EXPAND_KIT_URL = 'https://cdn.jsdelivr.net/gh/nitsuah/.github@main/showcase/expand.js';
+// YAML parsing utilities for workflow inspection
+import {
+    stripLineComment,
+    stripYamlComments,
+    jobBlocks,
+    hasScreenshotToken,
+    NPM_SCREENSHOT_SCRIPT,
+    SCREENSHOT_RUNNER,
+    SCREENSHOT_TARGET,
+    SCREENSHOT_SCRIPT_TOKEN,
+    VISUAL_DOCS_CONFIG_TOKEN,
+    MAX_TOKEN_LENGTH,
+} from './showcase-yaml';
+
+export {
+    stripLineComment,
+    stripYamlComments,
+    jobBlocks,
+    hasScreenshotToken,
+    NPM_SCREENSHOT_SCRIPT,
+    SCREENSHOT_RUNNER,
+    SCREENSHOT_TARGET,
+    SCREENSHOT_SCRIPT_TOKEN,
+    VISUAL_DOCS_CONFIG_TOKEN,
+    MAX_TOKEN_LENGTH,
+};
+
+export const EXPAND_KIT_URL = 'https://cdn.jsdelivr.net/gh/nitsuah/.github@a94cae3fa28c0a330d39cd95b276a1bdcec6aeb2/showcase/expand.js';
+export const EXPAND_KIT_INTEGRITY = 'sha384-nth7y4aQjLJFGqWBxwbKa4BHYVZYU9oERlUeb0++cGUXmeF8LTMC0BykhOdMbpRT';
 export const EXPAND_KIT_TAG =
     '<!-- Showcase kit: click-to-expand images, fullscreen button on videos. Spec: https://github.com/nitsuah/.github/blob/main/showcase/STANDARD.md -->\n' +
-    `<script src="${EXPAND_KIT_URL}" defer></script>`;
+    `<script src="${EXPAND_KIT_URL}" integrity="${EXPAND_KIT_INTEGRITY}" crossorigin="anonymous" defer></script>`;
 export const DEFAULT_SPOT_SECONDS = 21;
 
 export type AssetState = 'ci' | 'static' | 'missing';
@@ -84,6 +112,25 @@ export function repoNameFromRemote(url: string): string | null {
     return m ? m[1] : null;
 }
 
+/** The last FEATURES.md change date: an explicit --features-changed value (YYYY-MM-DD) wins over the git lookup. */
+export function resolveFeaturesChanged(flag: string | undefined, fromGit: string | null): string | null {
+    if (flag === undefined) return fromGit?.slice(0, 10) ?? null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(flag);
+    const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    if (!m || !d || d.toISOString().slice(0, 10) !== flag) {
+        throw new Error('--features-changed needs a date like 2026-10-08');
+    }
+    return flag;
+}
+
+/** Audit row label: the manifest's product when it has one, else the directory name (a clone mounted at /target or /app has a useless one). */
+export function auditRowLabel(manifest: { product?: unknown } | null, dirName: string): string {
+    const p = manifest?.product;
+    // Both come from the audited repo and are printed to a terminal: drop control characters.
+    const clean = (s: string) => s.replace(/\p{Cc}/gu, '').trim();
+    return (typeof p === 'string' && clean(p)) || clean(dirName);
+}
+
 /**
  * Pages HTML: the fixed folders (site/, pages/, showcase/, docs/...), plus
  * `<dir>/index.html` for each directory a workflow uploads to Pages. `deep`
@@ -121,71 +168,6 @@ export function detectShowcaseFiles(fileList: string[], opts: { pagesDirs?: stri
 /** Workflow steps that publish a GitHub Pages site (content check; the file list only sees names). */
 // upload-pages-artifact alone only stages the site; deploy-pages publishes it.
 export const PAGES_DEPLOY_STEP = /actions\/deploy-pages|peaceiris\/actions-gh-pages|JamesIves\/github-pages-deploy-action/;
-
-/** Drops a line's ` # ...` comment: a `#` at the start or after whitespace, outside single/double quotes. */
-function stripLineComment(line: string): string {
-    let quote: '"' | "'" | null = null;
-    for (let i = 0; i < line.length; i++) {
-        const c = line[i];
-        if (quote) {
-            if (c === '\\' && quote === '"') i++; // escaped char inside "..."
-            else if (c === quote) quote = null;
-        } else if (c === '"' || c === "'") quote = c;
-        else if (c === '#' && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i).trimEnd();
-    }
-    return line;
-}
-
-const stripYamlComments = (yaml: string) => yaml.split(/\r?\n/).map(stripLineComment).join('\n');
-
-/**
- * Each job's block under `jobs:`, so a check can require its signals in the same
- * job. Falls back to the whole file when there's no `jobs:` map.
- */
-function jobBlocks(yaml: string): string[] {
-    const lines = yaml.split(/\r?\n/);
-    const at = lines.findIndex(l => /^\s*jobs:\s*$/.test(l));
-    if (at < 0) return [yaml];
-    const indentOf = (l: string) => l.match(/^\s*/)![0].length;
-    const jobsIndent = indentOf(lines[at]);
-    let jobIndent = -1; // indent of the job keys, set by the first one
-    const blocks: string[][] = [];
-    for (const l of lines.slice(at + 1)) {
-        if (!l.trim()) continue;
-        const ind = indentOf(l);
-        if (ind <= jobsIndent) break; // the jobs map ended
-        if (jobIndent < 0) jobIndent = ind;
-        if (ind === jobIndent) blocks.push([]);
-        blocks[blocks.length - 1]?.push(l);
-    }
-    return blocks.length ? blocks.map(b => b.join('\n')) : [yaml];
-}
-
-/** A step that drives a browser capture: Playwright, a capture-screenshots script, or an npm script named after screenshots. */
-const NPM_SCREENSHOT_SCRIPT = /npm\s+run\s+[\w:-]*screenshots?\b/i;
-const SCREENSHOT_RUNNER = new RegExp(`playwright\\s+test|capture[-_:]?screenshots?|${NPM_SCREENSHOT_SCRIPT.source}`, 'i');
-/**
- * What it captures: a screenshots/ folder the job creates or mounts, or an
- * npm script named after screenshots (`npm run capture:screenshots`). Script
- * names and visual-docs configs are matched per token by hasScreenshotToken.
- */
-const SCREENSHOT_TARGET = new RegExp(
-    String.raw`mkdir\s+(?:-p\s+)?\S*screenshots\b|-v\s+\S*screenshots:|` + NPM_SCREENSHOT_SCRIPT.source,
-    'i',
-);
-
-/** Script/config names are matched per path-like token, never across the whole job, so cost stays linear. */
-const SCREENSHOT_SCRIPT_TOKEN = /screenshots?[\w.-]*\.(?:m?[jt]s|cjs|sh|py)\b/i;
-const VISUAL_DOCS_CONFIG_TOKEN = /playwright[\w.-]*visual[\w.-]*\.config\.[cm]?[jt]s\b/i;
-const MAX_TOKEN_LENGTH = 300;
-
-function hasScreenshotToken(job: string): boolean {
-    for (const token of job.split(/[^\w./-]+/)) {
-        if (token.length > MAX_TOKEN_LENGTH) continue;
-        if (SCREENSHOT_SCRIPT_TOKEN.test(token) || VISUAL_DOCS_CONFIG_TOKEN.test(token)) return true;
-    }
-    return false;
-}
 
 /**
  * Content check: the workflow regenerates product screenshots, whatever its
@@ -262,6 +244,13 @@ function cleanHeading(h: string): string {
 const UNSHIPPED = /^(planned|roadmap|future|backlog|ideas?|wip|in[- ]progress)(?![\w-])/i;
 
 /**
+ * Sections that describe the project, not product features, so there is nothing
+ * to screenshot: tech stack, deployment, community standards, tracked docs,
+ * market notes and "last updated" stamps.
+ */
+const NON_FEATURE = /^(tech(nology)?\s+stack|deployment\s*$|(best practices|community standards)\b|tracked documentation|ai\/ml\s*&\s*market|market-relevant|last (updated|validated)|changelog|license|contributing)/i;
+
+/**
  * Parses the FEATURES.md convention: `##`/`###` category headings with
  * `- **Name**: description` bullets, optionally prefixed by a `` `[tag]` `` or
  * `[x]`/`[ ]` status. Unchecked boxes, unshipped tags and bullets under an
@@ -275,13 +264,21 @@ export function parseFeatures(md: string): Feature[] {
     let category = 'General';
     // Level of the unshipped heading being skipped; its subsections stay skipped until a heading at that level or higher.
     let skipLevel = 0;
+    // Level of a non-feature section (tech stack, standards...). Its bullets are still read so they
+    // reserve their ids exactly as before, keeping later duplicate titles on the same id; they are
+    // just not returned.
+    let hideLevel = 0;
     for (const line of md.split(/\r?\n/)) {
-        const h = line.match(/^(#{2,4})\s+(.+?)\s*#*\s*$/);
+        const h = line.match(/^(#{1,4})\s+(.+?)\s*#*\s*$/);
         if (h) {
             const level = h[1].length;
+            if (hideLevel && level <= hideLevel) hideLevel = 0;
+            // A level-1 heading (the document title) ends any skip but never names a category.
+            if (level === 1) { skipLevel = 0; continue; }
             if (skipLevel && level > skipLevel) continue;
             category = cleanHeading(h[2]);
             skipLevel = UNSHIPPED.test(category) ? level : 0;
+            if (!hideLevel && NON_FEATURE.test(category)) hideLevel = level;
             continue;
         }
         if (skipLevel) continue;
@@ -296,7 +293,7 @@ export function parseFeatures(md: string): Feature[] {
         if (seen.has(id)) id = slugify(`${category}-${title}`);
         if (seen.has(id)) continue;
         seen.add(id);
-        out.push({ id, title, category });
+        if (!hideLevel) out.push({ id, title, category });
     }
     return out;
 }
@@ -500,4 +497,26 @@ export function auditShowcase(input: ShowcaseAuditInput): ShowcaseAudit {
     const order: Record<GapSeverity, number> = { error: 0, warn: 1, info: 2 };
     gaps.sort((a, b) => order[a.severity] - order[b.severity]);
     return { elements, coverage: { features: total, withVisual, exempt }, brandAutomation, gaps };
+}
+
+/** Features column of the audit table: features with a visual over features that need one, plus the exempt count. */
+export function featuresCoverageCell(c: { features: number; withVisual: number; exempt: number }): string {
+    if (c.features === 0) return '-';
+    const base = `${c.withVisual}/${c.features - c.exempt}`;
+    return c.exempt > 0 ? `${base} +${c.exempt} exempt` : base;
+}
+
+/**
+ * Leading git arguments for read-only inspection of a checkout the operator
+ * pointed us at. Git's ownership check stays on: a checkout owned by another
+ * user is only inspected when SHOWCASE_TRUST_REPO=1 is set, and then only for
+ * that exact directory (never `*`). Pager, fsmonitor and signature
+ * verification are switched off so a checkout's own config cannot launch
+ * helper programs.
+ */
+export function gitInspectArgs(root: string, env: Record<string, string | undefined> = process.env): string[] {
+    const args = ['--no-pager', '-c', 'core.fsmonitor=false', '-c', 'log.showSignature=false'];
+    if (env.SHOWCASE_TRUST_REPO === '1') args.push('-c', `safe.directory=${root}`);
+    args.push('-C', root);
+    return args;
 }

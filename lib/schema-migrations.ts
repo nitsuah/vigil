@@ -9,8 +9,9 @@
  * script against the production database, causing "column does not exist"
  * sync failures.
  *
- * `ensureSchema()` (lib/db.ts) applies every statement here before each sync,
- * so the live schema self-heals. Append new
+ * `ensureSchema()` (lib/db.ts) applies the list once per version of it (a hash
+ * of these statements), so the live schema self-heals after a deploy that
+ * changes the list. Append new
  * `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS`
  * statements here when adding a column - do not create a new
  * scripts/migrate-*.ts file or API route.
@@ -27,6 +28,9 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
     // that predate it stay FALSE and FAIL CLOSED in canAccessRepo until their
     // next sync -- private_repo's own FALSE default can't be trusted for them.
     `ALTER TABLE repos ADD COLUMN IF NOT EXISTS visibility_verified BOOLEAN DEFAULT FALSE`,
+
+    // repos: when the saved AI summary was generated. NULL = before this was recorded.
+    `ALTER TABLE repos ADD COLUMN IF NOT EXISTS ai_summary_generated_at TIMESTAMP WITH TIME ZONE`,
 
     // repos: lines-of-code metrics
     `ALTER TABLE repos ADD COLUMN IF NOT EXISTS total_loc INTEGER`,
@@ -185,6 +189,8 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
       started_at TIMESTAMP WITH TIME ZONE,
       completed_at TIMESTAMP WITH TIME ZONE
     )`,
+    `ALTER TABLE agent_task_receipts ADD COLUMN IF NOT EXISTS submitted_by_id TEXT`,
+    `CREATE INDEX IF NOT EXISTS idx_agent_task_receipts_submitted_by_id ON agent_task_receipts(submitted_by_id)`,
     `CREATE INDEX IF NOT EXISTS idx_agent_task_receipts_created ON agent_task_receipts(created_at)`,
     `CREATE INDEX IF NOT EXISTS idx_agent_task_receipts_type ON agent_task_receipts(type)`,
 
@@ -249,6 +255,13 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
     )`,
     `CREATE INDEX IF NOT EXISTS idx_sync_progress_github_user ON sync_progress(github_user_id)`,
 
+    // Client-driven chunked sync (#305): the run's work queue and cursor live
+    // in the row so each batch request is self-contained and a reload can
+    // resume. Rows from before this have queue NULL and are restartable.
+    `ALTER TABLE sync_progress ADD COLUMN IF NOT EXISTS queue JSONB`,
+    `ALTER TABLE sync_progress ADD COLUMN IF NOT EXISTS cursor INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE sync_progress ADD COLUMN IF NOT EXISTS failed_repos INTEGER NOT NULL DEFAULT 0`,
+
     // repo_access: which signed-in GitHub users have confirmed access to a
     // given (private) repo, as of their last sync/add. See lib/repo-access.ts
     // and database/schema.sql for the full rationale -- `repos` is a single
@@ -260,6 +273,9 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
       granted_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
       PRIMARY KEY (repo_id, github_user_id)
     )`,
+
+    // Grants lapse unless re-verified against GitHub (lib/repo-access.ts).
+    `ALTER TABLE repo_access ADD COLUMN IF NOT EXISTS verified_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()`,
 
     // repo_relationships: durable, directed cross-repo edges ("agent-board
     // calls bb-mcp") with the context and evidence behind them. Endpoints are
@@ -282,4 +298,57 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
       UNIQUE (source, target, kind)
     )`,
     `CREATE INDEX IF NOT EXISTS idx_repo_relationships_target ON repo_relationships(target)`,
+    // Delivery metrics (vigil#456): mirrors database/schema.sql.
+    `CREATE TABLE IF NOT EXISTS gh_issues (
+        repo_id UUID NOT NULL REFERENCES repos(id) ON DELETE CASCADE,
+        number INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('open', 'closed')),
+        state_reason TEXT,
+        labels JSONB NOT NULL DEFAULT '[]',
+        author_login TEXT NOT NULL,
+        author_type TEXT NOT NULL CHECK (author_type IN ('human', 'imp', 'bot')),
+        parent_number INTEGER,
+        opened_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        closed_at TIMESTAMP WITH TIME ZONE,
+        updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        PRIMARY KEY (repo_id, number)
+      )`,
+    `CREATE INDEX IF NOT EXISTS idx_gh_issues_closed_at ON gh_issues(repo_id, closed_at)`,
+    `CREATE TABLE IF NOT EXISTS gh_prs (
+        repo_id UUID NOT NULL REFERENCES repos(id) ON DELETE CASCADE,
+        number INTEGER NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('open', 'closed', 'merged')),
+        labels JSONB NOT NULL DEFAULT '[]',
+        author_login TEXT NOT NULL,
+        author_type TEXT NOT NULL CHECK (author_type IN ('human', 'imp', 'bot')),
+        closes_issues INTEGER[] NOT NULL DEFAULT '{}',
+        opened_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        merged_at TIMESTAMP WITH TIME ZONE,
+        closed_at TIMESTAMP WITH TIME ZONE,
+        updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        PRIMARY KEY (repo_id, number)
+      )`,
+    `CREATE INDEX IF NOT EXISTS idx_gh_prs_merged_at ON gh_prs(repo_id, merged_at)`,
+    `CREATE TABLE IF NOT EXISTS weekly_rollups (
+        repo_id UUID NOT NULL REFERENCES repos(id) ON DELETE CASCADE,
+        iso_week TEXT NOT NULL,
+        issues_opened INTEGER NOT NULL DEFAULT 0,
+        issues_closed INTEGER NOT NULL DEFAULT 0,
+        leaf_closed INTEGER NOT NULL DEFAULT 0,
+        scope_end INTEGER NOT NULL DEFAULT 0,
+        prs_opened INTEGER NOT NULL DEFAULT 0,
+        prs_merged INTEGER NOT NULL DEFAULT 0,
+        bugs_opened INTEGER NOT NULL DEFAULT 0,
+        bugs_closed INTEGER NOT NULL DEFAULT 0,
+        imp_prs_opened INTEGER NOT NULL DEFAULT 0,
+        imp_prs_merged INTEGER NOT NULL DEFAULT 0,
+        lead_time_p50_hours NUMERIC,
+        lead_time_p90_hours NUMERIC,
+        PRIMARY KEY (repo_id, iso_week)
+      )`,
+    `CREATE TABLE IF NOT EXISTS metrics_sync_state (
+        repo_id UUID PRIMARY KEY REFERENCES repos(id) ON DELETE CASCADE,
+        last_synced_at TIMESTAMP WITH TIME ZONE NOT NULL
+      )`,
 ];

@@ -4,10 +4,6 @@ import React, { Fragment, useMemo, useState } from 'react';
 import {
   GitPullRequest,
   AlertCircle,
-  Activity,
-  Map,
-  ListTodo,
-  Sparkles,
   Play,
   X,
   RefreshCw,
@@ -15,10 +11,10 @@ import {
   CheckCircle2,
   XCircle,
   HelpCircle,
-  BookOpen,
   MessageSquare,
   GitBranch,
-  ChevronsLeft,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import ExpandableRow from '@/components/ExpandableRow';
 import { Repo, RepoDetails } from '@/types/repo';
@@ -28,13 +24,13 @@ import { buildHealthScoreInputs } from '@/lib/health-score-inputs';
 import { calculateHealthScore } from '@/lib/health-score';
 import {
   getHealthGrade,
-  formatTimeAgo,
   getLanguageColor,
 } from '@/lib/dashboard-utils';
 import { getLanguageIcon } from '@/lib/language-colors';
 import { detectActivityState, ActivityState, MAINTENANCE_MODE_DAYS } from '@/lib/repo-signals';
 import { HealthBreakdown } from './repo-row/HealthBreakdown';
 import { HealthShields } from './repo-row/HealthShields';
+import { DocStatusDisplay } from './repo-row/DocStatusDisplay';
 import { TypeEditor } from './repo-row/TypeEditor';
 import { TierEditor } from './repo-row/TierEditor';
 import type { RepoTier } from '@/lib/repo-tier';
@@ -64,6 +60,7 @@ interface RepoTableRowProps {
   onGenerateSummary: () => void;
   onSyncSingleRepo: () => void;
   onUnhide?: () => void;
+  onDelete?: () => void;
   onOpenChat?: () => void;
   /** Writes a tier change into the dashboard's shared repo list. */
   onTierChange?: (tier: RepoTier | null) => void;
@@ -93,6 +90,7 @@ export function RepoTableRow({
   onGenerateSummary,
   onSyncSingleRepo,
   onUnhide,
+  onDelete,
   onOpenChat,
   onTierChange,
 }: RepoTableRowProps) {
@@ -139,6 +137,20 @@ export function RepoTableRow({
         {/* Repository Name with Type and Language */}
         <td className="px-3 md:px-6 py-3 md:py-4">
           <div className="flex items-center gap-2">
+            {/* Keyboard-reachable expand control; clicking the row does the same. */}
+            <button
+              type="button"
+              data-report-toggle
+              aria-expanded={isExpanded}
+              aria-label={`${isExpanded ? "Hide" : "Show"} details for ${repo.name}`}
+              className="shrink-0 rounded p-1 text-slate-400 hover:bg-slate-700/60 hover:text-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleExpanded();
+              }}
+            >
+              {isExpanded ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+            </button>
             {/* Type Icon */}
             <div className={repo.is_hidden ? 'opacity-50 grayscale' : ''}>
               <TypeEditor
@@ -320,7 +332,7 @@ export function RepoTableRow({
         </td>
         <td className="px-3 md:px-6 py-3 md:py-4" data-tour="health-score">
           <div className="flex flex-col gap-2">
-            <div className={`flex items-center gap-2 ${repo.is_hidden ? 'opacity-50 grayscale' : ''}`}>
+            <div className={`flex flex-wrap items-center gap-2 ${repo.is_hidden ? 'opacity-50 grayscale' : ''}`}>
               {details ? (
                 <HealthBreakdown
                   repo={repo}
@@ -332,7 +344,7 @@ export function RepoTableRow({
                 <span className={`text-lg font-bold ${health.color}`}>{health.grade}</span>
               )}
               {/* Security health badge - shown inline when details available */}
-              {securityScore != null && (
+              {securityScore != null && !expandedHealth && (
                 <span
                   title={`Security health: ${securityScore}%`}
                   aria-label={`Security health: ${securityScore}%`}
@@ -347,7 +359,7 @@ export function RepoTableRow({
                   Sec {securityScore}%
                 </span>
               )}
-              {details && repo.security_last_checked == null && (
+              {details && !expandedHealth && !details.postureHidden && repo.security_last_checked == null && (
                 <span
                   title="Security health unavailable (not checked yet)"
                   aria-label="Security health unavailable (not checked yet)"
@@ -385,6 +397,7 @@ export function RepoTableRow({
           <div className="flex items-center gap-2">
             {/* If repo is hidden, show Restore button, else show standard actions */}
             {repo.is_hidden ? (
+              <>
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -396,6 +409,18 @@ export function RepoTableRow({
                 <RefreshCw className="h-3 w-3" />
                 Restore
               </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete?.();
+                }}
+                className="p-1 px-2 bg-red-500/20 text-red-400 hover:bg-red-500/30 rounded transition-colors text-xs font-bold"
+                title="Permanently delete this repository from Vigil"
+              >
+                Delete
+              </button>
+              </>
             ) : (
               <>
                 {onOpenChat && (
@@ -487,6 +512,7 @@ export function RepoTableRow({
               bestPractices={details.bestPractices}
               communityStandards={details.communityStandards}
               aiSummary={repo.ai_summary}
+              aiSummaryGeneratedAt={repo.ai_summary_generated_at}
               isAuthenticated={isAuthenticated}
               stars={repo.stars}
               forks={repo.forks}
@@ -522,222 +548,11 @@ export function RepoTableRow({
               onGenerateSummary={onGenerateSummary}
               generatingSummary={generatingSummary === repo.name}
               securityConfig={details.securityConfig}
+              postureHidden={details.postureHidden}
             />
           </td>
         </tr>
       )}
     </Fragment>
-  );
-}
-
-
-function DocStatusDisplay({
-  repo,
-  details,
-  isLoadingDetails = false,
-  docHealth,
-  repoName,
-  lastSynced,
-  fixingDoc,
-  syncingRepo,
-  isAuthenticated = true,
-  expanded,
-  onToggleExpanded,
-  onFixAllDocs,
-  onSyncSingleRepo,
-}: {
-  repo: Repo;
-  details: RepoDetails | undefined;
-  isLoadingDetails?: boolean;
-  docHealth: { score: number } | null;
-  repoName: string;
-  lastSynced: string | null;
-  fixingDoc: boolean;
-  syncingRepo: string | null;
-  isAuthenticated?: boolean;
-  expanded: boolean;
-  onToggleExpanded: () => void;
-  onFixAllDocs: () => void;
-  onSyncSingleRepo: () => void;
-}): React.JSX.Element {
-  // Calculate repo type within this component
-  const repoType = repo.repo_type
-    ? (repo.repo_type as RepoType)
-    : detectRepoType(repo.name, repo.description, repo.language, repo.topics).type;
-
-  // Calculate existingDocs set (must be before conditional return to satisfy hooks rules)
-  const existingDocs = useMemo(
-    () => details ? new Set(details.docStatuses.filter(d => d.exists).map(d => d.doc_type)) : new Set(),
-    [details]
-  );
-
-  if (!details) {
-    if (isLoadingDetails) {
-      // Details are being fetched in the background — show placeholder icons
-      return (
-        <div className="flex items-center gap-2 animate-pulse" aria-label="Loading doc status">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-4 w-4 rounded-full bg-slate-700/60" />
-          ))}
-        </div>
-      );
-    }
-    if (!isAuthenticated) {
-      return (
-        <span className="text-xs text-slate-400">{formatTimeAgo(lastSynced)}</span>
-      );
-    }
-    return (
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onSyncSingleRepo();
-        }}
-        disabled={syncingRepo === repoName}
-        className="text-xs text-slate-400 hover:text-blue-400 transition-colors flex items-center gap-1 disabled:opacity-50"
-        title="Click to sync and load docs"
-      >
-        <RefreshCw className={`h-3 w-3 ${syncingRepo === repoName ? 'animate-spin' : ''}`} />
-        {syncingRepo === repoName ? 'Syncing...' : formatTimeAgo(lastSynced)}
-      </button>
-    );
-  }
-
-  const getIconInfo = (docType: string) => {
-    const doc = details.docStatuses.find((d) => d.doc_type === docType);
-    const exists = doc && doc.exists;
-    const healthState = doc?.health_state || (exists ? 'healthy' : 'missing');
-    const colorMap: Record<string, string> = {
-      roadmap: 'purple',
-      tasks: 'blue',
-      metrics: 'green',
-      features: 'yellow',
-      readme: 'cyan',
-    };
-    const color = colorMap[docType] || 'slate';
-    const iconColor =
-      healthState === 'healthy'
-        ? `text-${color}-400`
-        : healthState === 'dormant'
-          ? 'text-yellow-400'
-          : healthState === 'malformed'
-            ? 'text-orange-400'
-            : 'text-slate-600';
-
-    // Build tooltip with health status
-    const healthLabel = healthState.charAt(0).toUpperCase() + healthState.slice(1);
-    const tooltip = `${docType.toUpperCase()}: ${healthLabel}`;
-
-    return { exists, iconColor, title: tooltip };
-  };
-
-  const roadmap = getIconInfo('roadmap');
-  const tasks = getIconInfo('tasks');
-  const metrics = getIconInfo('metrics');
-  const features = getIconInfo('features');
-  const readme = getIconInfo('readme');
-
-  const coreDocs = ['readme', 'roadmap', 'tasks', 'metrics', 'features'];
-  const allDocsPresent = coreDocs.every((docType) =>
-    details.docStatuses.find((d) => d.doc_type === docType && d.exists)
-  );
-
-  // Build doc health tooltip
-  const expectedDocsMap: Record<string, string[]> = {
-    'web-app': ['readme', 'features', 'roadmap', 'tasks', 'metrics'],
-    'game': ['readme', 'features', 'roadmap', 'tasks', 'metrics'],
-    'library': ['readme', 'features', 'changelog', 'metrics'],
-    'tool': ['readme', 'features', 'roadmap', 'tasks', 'metrics'],
-    'bot': ['readme', 'features', 'roadmap', 'tasks', 'metrics'],
-    'research': ['readme', 'features', 'metrics'],
-    'unknown': ['readme', 'features', 'roadmap', 'metrics']
-  };
-  const expectedDocs = expectedDocsMap[repoType] || expectedDocsMap['unknown'];
-  const presentCount = expectedDocs.filter((docType: string) => existingDocs.has(docType)).length;
-
-  const docHealthTooltip = [
-    `Repo Type: ${repoType}`,
-    `Score: ${presentCount}/${expectedDocs.length} docs present = ${docHealth?.score}%`,
-    '',
-    'Expected Documents:',
-    ...expectedDocs.map((docType: string) => {
-      const doc = details.docStatuses.find((d) => d.doc_type === docType);
-      const exists = doc && doc.exists;
-      const healthState = doc?.health_state || (exists ? 'healthy' : 'missing');
-      const status = exists ? (healthState === 'healthy' ? '✓' : healthState === 'dormant' ? '~' : '!') : '✗';
-      return `  ${status} ${docType.toUpperCase()}: ${healthState}`;
-    })
-  ].join('\n');
-
-  // Collapsed (default) state: one icon giving a relative doc-health scale —
-  // not the A-F grade and not the raw percentage, just a coarse signal.
-  // Click expands to the full per-doc icon breakdown (the previous default).
-  if (!expanded) {
-    const score = docHealth?.score ?? 0;
-    const tier =
-      score >= 80
-        ? { Icon: CheckCircle2, color: 'text-green-400', label: 'Docs healthy' }
-        : score >= 40
-          ? { Icon: AlertCircle, color: 'text-yellow-400', label: 'Docs need attention' }
-          : { Icon: XCircle, color: 'text-red-400', label: 'Docs missing or unhealthy' };
-    return (
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleExpanded();
-        }}
-        className={`p-1 rounded transition-colors hover:bg-slate-700/50 ${tier.color}`}
-        title={`${tier.label} — click to see each document\n\n${docHealthTooltip}`}
-        aria-label={`${tier.label}. Click to expand doc status`}
-        aria-expanded={false}
-      >
-        <tier.Icon className="h-5 w-5" />
-      </button>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-2" title={docHealthTooltip}>
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleExpanded();
-        }}
-        className="p-0.5 rounded text-slate-500 hover:text-slate-300 hover:bg-slate-700/50 transition-colors"
-        title="Collapse doc status"
-        aria-label="Collapse doc status"
-        aria-expanded={true}
-      >
-        <ChevronsLeft className="h-3.5 w-3.5" />
-      </button>
-      <span title={readme.title}>
-        <BookOpen className={`h-4 w-4 ${readme.exists ? readme.iconColor : 'opacity-20'}`} />
-      </span>
-      <span title={roadmap.title}>
-        <Map className={`h-4 w-4 ${roadmap.exists ? roadmap.iconColor : 'opacity-20'}`} />
-      </span>
-      <span title={tasks.title}>
-        <ListTodo className={`h-4 w-4 ${tasks.exists ? tasks.iconColor : 'opacity-20'}`} />
-      </span>
-      <span title={metrics.title}>
-        <Activity className={`h-4 w-4 ${metrics.exists ? metrics.iconColor : 'opacity-20'}`} />
-      </span>
-      <span title={features.title}>
-        <Sparkles className={`h-4 w-4 ${features.exists ? features.iconColor : 'opacity-20'}`} />
-      </span>
-      {isAuthenticated && !allDocsPresent && docHealth && docHealth.score < 100 && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onFixAllDocs();
-          }}
-          className="ml-2 p-1 bg-orange-500/20 text-orange-400 hover:bg-orange-500/30 rounded transition-colors"
-          title="Fix all missing docs"
-          disabled={fixingDoc}
-        >
-          <Play className="h-3.5 w-3.5 fill-current" />
-        </button>
-      )}
-    </div>
   );
 }

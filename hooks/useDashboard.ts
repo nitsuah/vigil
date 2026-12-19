@@ -98,6 +98,7 @@ export function useRepoDetails() {
         bestPractices: data.bestPractices || [],
         communityStandards: data.communityStandards || [],
         securityConfig: data.securityConfig ?? undefined,
+        postureHidden: data.postureHidden === true,
       };
       // Update ref synchronously so callers see fresh data before the effect commits
       repoDetailsRef.current = { ...repoDetailsRef.current, [repoName]: next };
@@ -117,6 +118,17 @@ export function useRepoDetails() {
   }, []);
 
   const invalidateRepoDetails = useCallback((repoName: string): void => {
+    // Drop any request still in flight, and the ref that skips refetching.
+    requestVersionsRef.current[repoName] = (requestVersionsRef.current[repoName] ?? 0) + 1;
+    loadingDetailsRef.current.delete(repoName);
+    setLoadingDetails(prev => {
+      const next = new Set(prev);
+      next.delete(repoName);
+      return next;
+    });
+    const cached = { ...repoDetailsRef.current };
+    delete cached[repoName];
+    repoDetailsRef.current = cached;
     setRepoDetails(prev => {
       const next = { ...prev };
       delete next[repoName];

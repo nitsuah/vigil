@@ -142,6 +142,9 @@ npm install
 cp .env.example .env.local
 # Edit .env.local with your credentials
 
+# Required in .env.local: GITHUB_ID, GITHUB_SECRET, NEXTAUTH_SECRET, NEXTAUTH_URL, DATABASE_URL.
+# Local OAuth callback URL: http://localhost:3000/api/auth/callback/github
+
 # Setup database
 npm run setup-db
 
@@ -316,6 +319,8 @@ POST /api/sync-repos
 # Hide / restore a repository
 POST /api/repos/[name]/hide
 POST /api/repos/[name]/unhide
+# Permanently delete a hidden repository from Vigil (needs GitHub push access)
+POST /api/repos/[name]/delete?fullName=owner/name
 
 # Per-repo settings (write grant required for tier/profile)
 PATCH /api/repos/[name]/update-type            { "type": "web-app" | "game" | "tool" | "library" | "bot" | "research" | "unknown" }

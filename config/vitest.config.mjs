@@ -11,7 +11,7 @@ export default defineConfig({
     test: {
         environment: 'jsdom',
         exclude: ['**/node_modules/**', '**/*.spec.ts', '**/.claude/**'],
-        include: ['**/*.test.{ts,tsx}'],
+        include: ['**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs', 'tests/**/*.test.mjs'],
         alias: {
             '@': path.resolve(__dirname, '../'),
         },
@@ -25,6 +25,8 @@ export default defineConfig({
                 '**/*.test.ts',
                 '**/*.spec.ts',
                 '**/tests/**',
+                // Shared fakes for tests that sit next to their sources (outside tests/ because .dockerignore drops it)
+                '**/test-helpers/**',
                 'scripts/**',
             ],
         },

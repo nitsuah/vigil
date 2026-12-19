@@ -12,6 +12,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://nitsuah.github.io/vigil/" />
 <meta property="og:image" content="https://nitsuah.github.io/vigil/assets/og-1200x630.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Vigil — keep watch over every repo" />
 <meta name="twitter:description" content="Every repo graded, every TASKS.md rolled up, and your agents can ask what to work on next." />
@@ -22,7 +24,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="styles.css" />
 <!-- Showcase kit: click-to-expand images, fullscreen button on videos. Spec: https://github.com/nitsuah/.github/blob/main/showcase/STANDARD.md -->
-<script src="https://cdn.jsdelivr.net/gh/nitsuah/.github@main/showcase/expand.js" defer></script>
+<script src="https://cdn.jsdelivr.net/gh/nitsuah/.github@a94cae3fa28c0a330d39cd95b276a1bdcec6aeb2/showcase/expand.js" integrity="sha384-nth7y4aQjLJFGqWBxwbKa4BHYVZYU9oERlUeb0++cGUXmeF8LTMC0BykhOdMbpRT" crossorigin="anonymous" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -52,7 +54,7 @@
         <a class="btn btn-ghost" href="https://vigil.nitsuah.io" target="_blank" rel="noopener">Try the live dashboard <span aria-hidden="true">↗</span></a>
         <a class="btn btn-ghost" href="https://github.com/nitsuah/vigil" target="_blank" rel="noopener">View on GitHub <span aria-hidden="true">↗</span></a>
       </div>
-      <p class="hero-note">Screenshots and the video show a fictional demo portfolio.</p>
+      <p class="hero-note">Screenshots and videos show a fictional demo portfolio.</p>
     </div>
 
     <figure class="hero-video">
@@ -85,7 +87,7 @@
       <h2 id="f1">Every repo, <span class="emph">graded.</span></h2>
       <p>Sign in with GitHub and sync. Each repo gets a 0–100 health score across security, testing, best practices, docs, community standards and activity, weighted by a Starter, Production or Enterprise profile. Missing a doc or a CI check? Vigil opens the fix as a pull request.</p>
     </div>
-    <div class="shot shot-wide"><img src="assets/dashboard.webp" width="1600" height="900" alt="Vigil dashboard listing ten repositories with health grades from A+ to F, doc status and actions" loading="lazy" /></div>
+    <div class="shot shot-wide"><img src="assets/dashboard.webp" width="1600" height="900" alt="Vigil dashboard listing ten repositories with their tiers, health grades from A+ to F, doc status and actions" loading="lazy" /></div>
   </section>
 
   <section class="feature feature-flip" aria-labelledby="f-inspect">
@@ -120,7 +122,7 @@
       <h2 id="f-visual">Screenshots, diagrams, spots. <span class="emph">Kept current.</span></h2>
       <p>Vigil grades every repo's screenshots, diagrams, videos and Pages site. If CI alone can fix a row, one click opens a PR with the recipe and a HOWTO for the next agent. If it needs a skill run, the row shows the exact <code>/promo</code> command, the repo path and the inputs. It also checks whether Actions can open the bot PRs, and spots repos running nightly <code>/journeys</code>.</p>
     </div>
-    <div class="shot shot-wide"><img src="assets/fix-modal.webp" width="1600" height="900" alt="Preview PR dialog, the same flow the visual-docs recipe PR uses" loading="lazy" /></div>
+    <div class="shot shot-wide"><video src="assets/visual-17s.mp4" poster="assets/visual-17s.jpg" controls playsinline preload="none" aria-label="17-second spot: visual best practices"></video></div>
   </section>
 
   <section class="feature feature-flip" aria-labelledby="f2">
@@ -151,7 +153,7 @@
       <h2 id="f-chat">Ask a repo. <span class="emph">Get a PR.</span></h2>
       <p>Every repo has its own chat thread, grounded in what Vigil synced: health, docs, tasks and roadmap. Ask what's stale or what to do next. When an answer calls for a doc edit, it comes back as a proposal you can apply, and applying it opens the usual preview-and-PR flow.</p>
     </div>
-    <div class="shot shot-wide"><img src="assets/chat.webp" width="1280" height="800" alt="Chat panel for the vigil repo: the assistant lists two stale docs and proposes a METRICS.md refresh with Apply and Dismiss buttons" loading="lazy" /></div>
+    <div class="shot shot-wide"><img src="assets/chat.webp" width="1280" height="800" alt="Chat panel for the docs-site repo: the assistant points to an out-of-date README and proposes an update with Apply and Dismiss buttons" loading="lazy" /></div>
   </section>
 
   <section class="spots" id="spots" aria-labelledby="spots-title">
@@ -162,7 +164,8 @@
       <figure><video src="assets/work-16s.mp4" poster="assets/work-16s.jpg" controls playsinline preload="none" aria-label="16-second spot: open work across repos, most urgent first, and the relationship map"></video><figcaption>Prioritize and connect · 16 s</figcaption></figure>
       <figure class="spot-wide"><video src="assets/ai-14s.mp4" poster="assets/ai-14s.jpg" controls playsinline preload="none" aria-label="14-second spot: Claude reads the portfolio over MCP, and a per-repo chat proposes a doc edit as a PR"></video><figcaption>Ask Claude, or ask the repo · 14 s</figcaption></figure>
     </div>
-    <p class="spot-note">Vertical, narrated cut for Shorts and Reels: <a href="assets/health-17s-vert.mp4">health-17s-vert.mp4</a></p>
+    <p class="spot-note">The videos above have music and sound effects but no speech; everything they say is on screen.</p>
+    <p class="spot-note">Vertical, narrated cut (captions burned in) for Shorts and Reels: <a href="assets/health-17s-vert.mp4">health-17s-vert.mp4</a></p>
   </section>
 
   <section class="privacy" id="more" aria-labelledby="more-title">
@@ -194,6 +197,11 @@
         <h3>Docs that stay current</h3>
         <p>A CI recipe regenerates architecture diagrams and app screenshots into your README via a bot PR. Vigil detects it as a best practice across your repos.</p>
       </div>
+    </div>
+    <figure class="still still-wide"><img src="assets/tier-filter.webp" width="1600" height="520" alt="Dashboard filtered to tier T1, showing only the four critical repositories" loading="lazy" /><figcaption>Filter by tier</figcaption></figure>
+    <div class="still-pair">
+      <figure class="still"><img src="assets/ai-diff.webp" alt="AI Improve preview showing the original README beside the rewritten one, with Accept and Create PR, Refine and Dismiss buttons" loading="lazy" /><figcaption>Improve a doc: before and after</figcaption></figure>
+      <figure class="still"><img src="assets/health-trend.webp" alt="Repository stats card ending in a health trend line that rises to 76 out of 100" loading="lazy" /><figcaption>Health trend</figcaption></figure>
     </div>
   </section>
 
@@ -246,19 +254,21 @@ curl -fsSL https://raw.githubusercontent.com/nitsuah/vigil/main/skills/vigil/ref
 
   <section class="install-sec" id="install" aria-labelledby="install-title">
     <h2 id="install-title">Run your own.</h2>
-    <p class="install-lead">Needs Node 22, a <a href="https://github.com/settings/developers" target="_blank" rel="noopener">GitHub OAuth app</a> and a free <a href="https://neon.tech" target="_blank" rel="noopener">Neon</a> Postgres database. Fill in <code>.env.local</code> from <code>.env.example</code>, then open <code>http://localhost:3000</code>.</p>
+    <p class="install-lead">Needs Node 22, a <a href="https://github.com/settings/developers" target="_blank" rel="noopener">GitHub OAuth app</a> and a free <a href="https://neon.tech" target="_blank" rel="noopener">Neon</a> Postgres database. For local use, set the OAuth app's callback URL to <code>http://localhost:3000/api/auth/callback/github</code>.</p>
+    <p class="install-lead">1. Get the code.</p>
     <pre class="install"><button class="copy" type="button" data-copy="git clone https://github.com/nitsuah/vigil.git
 cd vigil
 npm install
-cp .env.example .env.local
-npm run setup-db
-npm run dev">Copy</button><code><span class="prompt">$</span> git clone https://github.com/nitsuah/vigil.git
+cp .env.example .env.local">Copy</button><code><span class="prompt">$</span> git clone https://github.com/nitsuah/vigil.git
 <span class="prompt">$</span> cd vigil
 <span class="prompt">$</span> npm install
-<span class="prompt">$</span> cp .env.example .env.local   <span class="t-d"># GitHub OAuth + DATABASE_URL + MCP_API_KEY</span>
-<span class="prompt">$</span> npm run setup-db
+<span class="prompt">$</span> cp .env.example .env.local</code></pre>
+    <p class="install-lead">2. Edit <code>.env.local</code>. Required: <code>GITHUB_ID</code>, <code>GITHUB_SECRET</code>, <code>NEXTAUTH_SECRET</code>, <code>NEXTAUTH_URL</code> and <code>DATABASE_URL</code>. Optional: <code>GITHUB_TOKEN</code> (server-side GitHub reads and metrics sync), <code>GEMINI_API_KEY</code> (AI features) and <code>MCP_API_KEY</code> (agent access).</p>
+    <p class="install-lead">3. Set up the database and start, then open <code>http://localhost:3000</code>.</p>
+    <pre class="install"><button class="copy" type="button" data-copy="npm run setup-db
+npm run dev">Copy</button><code><span class="prompt">$</span> npm run setup-db
 <span class="prompt">$</span> npm run dev</code></pre>
-    <p class="install-lead">Then connect Claude Code to your deployment, and add the <a href="#skill">Vigil skill</a>:</p>
+    <p class="install-lead">Then connect Claude Code to your deployment, and add the <a href="#skill">Vigil skill</a>. <code>VIGIL_MCP_KEY</code> below is a shell variable on your machine: give it the same value as your deployment's <code>MCP_API_KEY</code>.</p>
     <pre class="install"><button class="copy" type="button" data-copy="claude mcp add --transport http --scope user vigil https://YOUR-VIGIL-HOST/api/mcp --header &quot;Authorization: Bearer $VIGIL_MCP_KEY&quot;">Copy</button><code><span class="prompt">$</span> claude mcp add --transport http --scope user vigil \
     https://YOUR-VIGIL-HOST/api/mcp \
     --header "Authorization: Bearer $VIGIL_MCP_KEY"</code></pre>
