@@ -21,7 +21,7 @@ import {
     SCREENSHOT_SCRIPT_TOKEN,
     VISUAL_DOCS_CONFIG_TOKEN,
     MAX_TOKEN_LENGTH,
-} from './showcase-yaml.ts';
+} from './showcase-yaml';
 
 export {
     stripLineComment,
