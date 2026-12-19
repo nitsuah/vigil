@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Security:** resolve minimatch dependabot alert (GHSA-g3hv-75wg-m249) by updating override to >=11.0.4 in package.json. (#708)
+
 ### Security
 
 - **Fixed (critical):** the roadmap, tasks, features and metrics parsers no longer let a repository document run JavaScript on the server through a `---js` front-matter fence. Front matter is now parsed as YAML/JSON only (`lib/parsers/front-matter.ts`); other languages are treated as no front matter.
@@ -494,7 +498,11 @@ This file tracks all notable changes using Keep a Changelog format.
 
 CRITICAL FORMAT REQUIREMENTS:
 1. Use ## [Version] - YYYY-MM-DD for releases
-2. Use ## [Unreleased] for upcoming changes
+2. Use ## [Unreleased]
+
+### Fixed
+
+- **Security:** resolve minimatch dependabot alert (GHSA-g3hv-75wg-m249) by updating override to >=11.0.4 in package.json. (#708) for upcoming changes
 3. Group changes under: Added, Changed, Deprecated, Removed, Fixed, Security
 4. Keep entries concise and user-focused
 5. Link to issues/PRs where relevant
