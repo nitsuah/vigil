@@ -32,14 +32,29 @@ describe('writeAtomic', () => {
     });
 
     it('does not write through a symlink planted at the old predictable temp name', () => {
-        const d = tmpDir();
-        const victim = path.join(d, 'victim.txt');
-        fs.writeFileSync(victim, 'keep me');
-        const f = path.join(d, 'out.json');
-        fs.symlinkSync(victim, path.join(d, `.out.json.${process.pid}.tmp`));
-        writeAtomic(f, 'payload');
-        expect(fs.readFileSync(victim, 'utf8')).toBe('keep me');
-        expect(fs.readFileSync(f, 'utf8')).toBe('payload');
+      if (process.platform === 'win32') {
+        it.skip('does not write through a symlink planted at the old predictable temp name', () => {
+          const d = tmpDir();
+          const victim = path.join(d, 'victim.txt');
+          fs.writeFileSync(victim, 'keep me');
+          const f = path.join(d, 'out.json');
+          fs.symlinkSync(victim, path.join(d, `.out.json.${process.pid}.tmp`));
+          writeAtomic(f, 'payload');
+          expect(fs.readFileSync(victim, 'utf8')).toBe('keep me');
+          expect(fs.readFileSync(f, 'utf8')).toBe('payload');
+        });
+      } else {
+        it('does not write through a symlink planted at the old predictable temp name', () => {
+          const d = tmpDir();
+          const victim = path.join(d, 'victim.txt');
+          fs.writeFileSync(victim, 'keep me');
+          const f = path.join(d, 'out.json');
+          fs.symlinkSync(victim, path.join(d, `.out.json.${process.pid}.tmp`));
+          writeAtomic(f, 'payload');
+          expect(fs.readFileSync(victim, 'utf8')).toBe('keep me');
+          expect(fs.readFileSync(f, 'utf8')).toBe('payload');
+        });
+      }
     });
 
     it('cleans up the temp file when the rename fails', () => {
