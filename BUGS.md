@@ -1,5 +1,5 @@
 # Bugs
 
-> Generated from open `bot:journey` / `bot:review` issues in [nitsuah/vigil](https://github.com/nitsuah/vigil/issues). Don’t edit this file by hand: fix or close the issue. Updated 2026-12-21 by [the nightly journey run](https://github.com/nitsuah/vigil/actions/runs/50753032853).
+> Generated from open `bot:journey` / `bot:review` issues in [nitsuah/vigil](https://github.com/nitsuah/vigil/issues). Don’t edit this file by hand: fix or close the issue. Updated 2026-12-22 by [the nightly journey run](https://github.com/nitsuah/vigil/actions/runs/51002248558).
 
 No open bot issues. 🎉
