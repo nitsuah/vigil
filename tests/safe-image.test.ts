@@ -31,6 +31,22 @@ describe('isAllowedImageSrc', () => {
             'https://github.com/' + 'a'.repeat(3000),
         ]) expect(isAllowedImageSrc(src), String(src)).toBe(false);
     });
+
+    it('allows a query or fragment only on img.shields.io', () => {
+        expect(isAllowedImageSrc('https://img.shields.io/badge/a-b-green?style=flat&logo=node')).toBe(true);
+        expect(isAllowedImageSrc('https://img.shields.io/badge/a-b-green#x')).toBe(true);
+        for (const src of [
+            'https://github.com/o/r/a.png?d=text',
+            'https://github.com/o/r/a.png#text',
+            'https://raw.githubusercontent.com/o/r/main/a.png?token=text',
+        ]) expect(isAllowedImageSrc(src), src).toBe(false);
+    });
+
+    it('caps the path at 300 characters', () => {
+        const withPath = (length: number) => `https://github.com/${'a'.repeat(length - 1)}`;
+        expect(isAllowedImageSrc(withPath(300))).toBe(true);
+        expect(isAllowedImageSrc(withPath(301))).toBe(false);
+    });
 });
 
 describe('netlify.toml img-src policy', () => {
