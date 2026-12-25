@@ -27,6 +27,7 @@ const WORK = `/out/${spot}`;
         process.exit(1);
     });
     await page.addInitScript(([p, s]) => { window.PROMO = p; window.SPOT = s; }, [promo, spotCfg]);
+    // nosemgrep: javascript.playwright.security.audit.playwright-goto-injection.playwright-goto-injection -- always the local compose.html this script just wrote under /out, never a remote URL
     await page.goto(pathToFileURL(`${WORK}/compose.html`).href);
     await page.evaluate(() => window.ready);
     const { duration, fps } = spotCfg;

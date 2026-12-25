@@ -28,6 +28,11 @@ services:
     container_name: app-db
     security_opt:
       - no-new-privileges:true
+    # Only the data volume and these two scratch folders are writable
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
