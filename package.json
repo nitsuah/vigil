@@ -49,7 +49,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
-    "@netlify/functions": "^6.2.0",
+    "@netlify/functions": "^7.0.0",
     "@netlify/plugin-nextjs": "^5.16.13",
     "@opennextjs/cloudflare": "^1.21.2",
     "@playwright/test": "^1.65.2",

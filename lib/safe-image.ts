@@ -28,6 +28,10 @@ export function isAllowedImageSrc(src: unknown): src is string {
     }
     if (url.protocol !== 'https:' || url.username || url.password) return false;
     const host = url.hostname.toLowerCase();
+    const hasQueryOrHash = url.search || url.hash;
+    const isImgShields = host === 'img.shields.io';
+    if (hasQueryOrHash && !isImgShields) return false;
+    if (url.pathname.length > 300) return false;
     return (
         (ALLOWED_IMAGE_HOSTS as readonly string[]).includes(host) ||
         ALLOWED_IMAGE_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))
