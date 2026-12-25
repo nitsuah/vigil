@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- CI: the daily metrics sync warns instead of failing when the app's GitHub token has no access to a few repos, and the secret scan skips one reviewed test key.
 - Fix: Fix All and its previews detect the repo stack from the repo root and no longer emit Node, Docker, vitest, eslint, pre-commit, CI or `.env` templates for a repo without a package.json, never a Dockerfile without a `start` script, and drop the npm block from the Dependabot template; skipped practices are returned with the reason.
 - Pages: pin the showcase `expand.js` script to an immutable commit with a subresource integrity hash.
 - Refactor: split `app/api/mcp/route.ts` into `lib/mcp/` (tool definitions, handlers, scopes, helpers) and `lib/github.test.ts` into four files by area; no behaviour change, pinned by `tests/mcp-characterization.test.ts`.

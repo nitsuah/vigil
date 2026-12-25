@@ -1,0 +1,4 @@
+# Gitleaks findings in git history that are not credentials, each one reviewed.
+#  - tests/mcp-auth.test.ts: a made-up `bogus-…` key that the test expects to be refused.
+# Format: <commit>:<file>:<rule>:<line>. Add an entry only after reviewing the finding.
+1bdbc3f334f6d65f49d5d25fbe6c84998a12ba8b:tests/mcp-auth.test.ts:generic-api-key:22
