@@ -479,7 +479,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
         setToastMessage(`Failed to sync ${repoName} (${currentStep} step): ${reason}`);
       }
     } catch (error) {
-      console.error(`Failed to sync ${repoName} (${currentStep} step):`, error);
+      console.error('Failed to sync %s (%s step):', repoName, currentStep, error);
       setToastMessage(`Failed to sync ${repoName} (${currentStep} step)`);
     } finally {
       setSyncingRepo(null);

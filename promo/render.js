@@ -8,6 +8,7 @@
 //   times: optional comma list, e.g. "1.8,2.6" → stills only
 const { chromium } = require('playwright');
 const fs = require('fs');
+const { pathToFileURL } = require('url');
 const loadSpot = require('./spot-config');
 
 const spot = process.argv[2];
@@ -26,7 +27,8 @@ const WORK = `/out/${spot}`;
         process.exit(1);
     });
     await page.addInitScript(([p, s]) => { window.PROMO = p; window.SPOT = s; }, [promo, spotCfg]);
-    await page.goto(`file://${WORK}/compose.html`);
+    // nosemgrep: javascript.playwright.security.audit.playwright-goto-injection.playwright-goto-injection -- always the local compose.html this script just wrote under /out, never a remote URL
+    await page.goto(pathToFileURL(`${WORK}/compose.html`).href);
     await page.evaluate(() => window.ready);
     const { duration, fps } = spotCfg;
 

@@ -15,17 +15,64 @@ export function matchesPattern(pattern: string, ref: string, defaultBranch: stri
         resolvedPattern = 'refs/heads/**';
     }
 
-    // Convert fnmatch to regex: * -> [^/]+, ** -> .*
-    // Escape regex metacharacters (including backslash) before restoring wildcards.
-    const escaped = resolvedPattern
-        .replace(/\*\*/g, '___DOUBLE_STAR___')
-        .replace(/\*/g, '___SINGLE_STAR___')
-        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        .replace(/___DOUBLE_STAR___/g, '.*')
-        .replace(/___SINGLE_STAR___/g, '[^/]+');
+    // Match with plain string operations; no RegExp is built from the pattern.
+    return matchTokens(tokenize(resolvedPattern), ref);
+}
 
-    const regex = new RegExp('^' + escaped + '$');
-    return regex.test(ref);
+type GlobToken = { kind: 'literal'; char: string } | { kind: 'segment' } | { kind: 'any' };
+
+/** `**` -> any run (possibly empty), `*` -> one or more non-slash chars, anything else literal. */
+function tokenize(pattern: string): GlobToken[] {
+    const tokens: GlobToken[] = [];
+    let i = 0;
+    while (i < pattern.length) {
+        if (pattern.startsWith('**', i)) {
+            tokens.push({ kind: 'any' });
+            i += 2;
+        } else if (pattern[i] === '*') {
+            tokens.push({ kind: 'segment' });
+            i += 1;
+        } else {
+            tokens.push({ kind: 'literal', char: pattern[i] });
+            i += 1;
+        }
+    }
+    return tokens;
+}
+
+function matchTokens(tokens: GlobToken[], ref: string): boolean {
+    const memo = new Map<number, boolean>();
+    const matchFrom = (t: number, r: number): boolean => {
+        const key = t * (ref.length + 1) + r;
+        const cached = memo.get(key);
+        if (cached !== undefined) return cached;
+        let result = false;
+        if (t === tokens.length) {
+            result = r === ref.length;
+        } else {
+            const token = tokens[t];
+            if (token.kind === 'literal') {
+                result = r < ref.length && ref[r] === token.char && matchFrom(t + 1, r + 1);
+            } else if (token.kind === 'segment') {
+                for (let end = r; end < ref.length && ref[end] !== '/'; end++) {
+                    if (matchFrom(t + 1, end + 1)) {
+                        result = true;
+                        break;
+                    }
+                }
+            } else {
+                for (let end = r; end <= ref.length; end++) {
+                    if (matchFrom(t + 1, end)) {
+                        result = true;
+                        break;
+                    }
+                }
+            }
+        }
+        memo.set(key, result);
+        return result;
+    };
+    return matchFrom(0, 0);
 }
 
 /**

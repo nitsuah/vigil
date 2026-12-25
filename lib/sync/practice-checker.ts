@@ -13,7 +13,7 @@ export async function syncRepoPractices(repo: RepoMetadata, github: GitHubClient
     try {
         fileList = await github.getRepoFileList(repo.name, owner);
     } catch (e) {
-        console.warn(`Failed to fetch file list for ${repo.fullName}`, e);
+        console.warn('Failed to fetch file list for %s', repo.fullName, e);
     }
 
     // Best Practices Detection
@@ -29,7 +29,7 @@ export async function syncRepoPractices(repo: RepoMetadata, github: GitHubClient
             `),
         ]);
     } catch (e) {
-        console.warn(`Failed to check best practices for ${repo.fullName}`, e);
+        console.warn('Failed to check best practices for %s', repo.fullName, e);
         partialSteps++;
     }
 
@@ -49,7 +49,7 @@ export async function syncRepoPractices(repo: RepoMetadata, github: GitHubClient
             `),
         ]);
     } catch (e) {
-        console.warn(`Failed to check community standards for ${repo.fullName}`, e);
+        console.warn('Failed to check community standards for %s', repo.fullName, e);
         partialSteps++;
     }
 

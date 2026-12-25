@@ -50,12 +50,12 @@ export async function syncRepoHealthScore(repo: RepoMetadata, db: any): Promise<
                 )
             `;
         } catch (snapshotError) {
-            console.warn(`Failed to record snapshot for ${repo.fullName}`, snapshotError);
+            console.warn('Failed to record snapshot for %s', repo.fullName, snapshotError);
         }
 
         logger.info(`✓ Health score for ${repo.name}: ${healthScore.total}/100`);
     } catch (e) {
-        console.warn(`Failed to calculate health score for ${repo.fullName}`, e);
+        console.warn('Failed to calculate health score for %s', repo.fullName, e);
         partialSteps++;
     }
 

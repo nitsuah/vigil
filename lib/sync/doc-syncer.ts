@@ -37,7 +37,7 @@ export async function syncRepoContent(repo: RepoMetadata, github: GitHubClient, 
     try {
         fileList = await github.getRepoFileList(repo.name, owner);
     } catch (e) {
-        console.warn(`Failed to fetch file list for ${repo.fullName}`, e);
+        console.warn('Failed to fetch file list for %s', repo.fullName, e);
     }
 
     // Test files and a sample of source files (up to 40), plus every doc
@@ -65,7 +65,7 @@ export async function syncRepoContent(repo: RepoMetadata, github: GitHubClient, 
             }
         }
     } catch (e) {
-        console.warn(`Failed to count test cases for ${repo.fullName}`, e);
+        console.warn('Failed to count test cases for %s', repo.fullName, e);
     }
 
     // Update repo with test case counts
@@ -88,7 +88,7 @@ export async function syncRepoContent(repo: RepoMetadata, github: GitHubClient, 
         tokenDensity = density.tokenDensity;
         commentToCodeRatio = density.commentToCodeRatio;
     } catch (e) {
-        console.warn(`Failed to compute code density for ${repo.fullName}`, e);
+        console.warn('Failed to compute code density for %s', repo.fullName, e);
     }
 
     writes.push(db`
