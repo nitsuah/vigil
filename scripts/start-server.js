@@ -2,7 +2,10 @@
 // Start the Next.js server on a dynamic port if the default is in use
 
 import { spawn } from 'child_process';
+import { createRequire } from 'module';
 import net from 'net';
+
+const requireFromHere = createRequire(import.meta.url);
 
 const DEFAULT_PORT = 3000;
 const MAX_PORT_ATTEMPTS = 10;
@@ -39,10 +42,11 @@ async function startServer() {
 
   console.log(`Starting server on port ${port}`);
 
-  const server = spawn('next', ['start', '-p', port], {
+  // Run Next's CLI with this Node binary: no shell, and no reliance on PATH or on
+  // the .cmd shim that Windows installs for `next`.
+  const nextBin = requireFromHere.resolve('next/dist/bin/next');
+  const server = spawn(process.execPath, [nextBin, 'start', '-p', String(port)], {
     stdio: 'inherit',
-    // Only Windows needs a shell here: there `next` is a .cmd shim.
-    shell: process.platform === 'win32',
     env: { ...process.env, PORT: String(port) }
   });
 
