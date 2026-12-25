@@ -5,8 +5,8 @@ name: Metrics sync
 # Needs the repo variable METRICS_SYNC_URL (the site origin) and the secret
 # METRICS_SYNC_SECRET (the same value the app reads); skipped until both exist.
 # One request cannot cover every repo within the Worker's subrequest limit, so
-# the job repeats it with the returned cursor until `done`, and fails if any repo
-# failed. This log is public: the app names private repos by id only.
+# the job repeats it with the returned cursor until `done`. It fails if a repo failed,
+# and only warns about repos the app's GitHub token cannot reach. This log is public: the app names private repos by id only.
 on:
   schedule:
     - cron: '23 6 * * *'
@@ -57,8 +57,16 @@ jobs:
               echo "Synced $synced repos, $failed failed."
               if [ "$failed" -gt 0 ]; then
                 cat "$failures"
-                echo "::error::$failed repos failed to sync"
-                exit 1
+                # GitHub refusing the app's token (403) or hiding a repo from it (404) is an access setting. No rerun
+                # fixes it, so a few of them only warn. Many at once looks like a rate limit (also a 403) or a dead token, and fails.
+                denied=$(grep -cE 'GitHub HTTP 40[34]$' "$failures" || true)
+                if [ "$denied" -gt 0 ]; then
+                  echo "::warning::$denied repos skipped: the app's GitHub token has no access to them"
+                fi
+                if [ "$denied" -lt "$failed" ] || [ $((denied * 4)) -gt "$synced" ]; then
+                  echo "::error::$failed repos failed to sync, $synced synced"
+                  exit 1
+                fi
               fi
               exit 0
             fi
