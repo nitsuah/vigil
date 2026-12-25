@@ -35,11 +35,11 @@ jobs:
     with:
       kit-ref: 726c4d62ed58d3c98737cebf569395a0fbb19176 # same commit as the workflow ref above; bump both together
       # Keep in step with @playwright/test in package.json.
-      image: mcr.microsoft.com/playwright:v1.65.1-jammy
+      image: mcr.microsoft.com/playwright:v1.65.2-jammy
       command: npm run test:journeys
       features: promo/spots.json
       repro: |
-        docker run --rm -v "$PWD:/w" -w /w -e CI=true mcr.microsoft.com/playwright:v1.65.1-jammy \
+        docker run --rm -v "$PWD:/w" -w /w -e CI=true mcr.microsoft.com/playwright:v1.65.2-jammy \
           sh -c "npm ci && npm run test:journeys"
 
   # Nightly and manual runs file and close bot:journey issues and update the
@@ -53,9 +53,9 @@ jobs:
     with:
       kit-ref: 726c4d62ed58d3c98737cebf569395a0fbb19176 # same commit as the workflow ref above; bump both together
       # Keep in step with @playwright/test in package.json.
-      image: mcr.microsoft.com/playwright:v1.65.1-jammy
+      image: mcr.microsoft.com/playwright:v1.65.2-jammy
       command: npm run test:journeys
       features: promo/spots.json
       repro: |
-        docker run --rm -v "$PWD:/w" -w /w -e CI=true mcr.microsoft.com/playwright:v1.65.1-jammy \
+        docker run --rm -v "$PWD:/w" -w /w -e CI=true mcr.microsoft.com/playwright:v1.65.2-jammy \
           sh -c "npm ci && npm run test:journeys"
