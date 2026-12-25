@@ -26,6 +26,8 @@ services:
   db:
     image: postgres:16-alpine
     container_name: app-db
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}

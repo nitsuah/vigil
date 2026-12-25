@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Chore: clear Semgrep SAST findings: pin workflow actions to commit SHAs, add a Dependabot cooldown, pass console format values as arguments, read fix-route templates through `readTemplate`, pass an explicit GCM auth tag length, and build the promo page URL with `pathToFileURL`.
 - Refactor: extract EmptyRepoState and DashboardTableHead from app/HomeDashboard.tsx. (#688)
 - Refactor: extract the logo and title cluster from components/Header.tsx into components/header/HeaderBrand.tsx. (#687)
 - Refactor: extract DocStatusDisplay from components/dashboard/RepoTableRow.tsx into repo-row/DocStatusDisplay.tsx. (#683)

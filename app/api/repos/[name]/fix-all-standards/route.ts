@@ -2,9 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { GitHubClient } from '@/lib/github';
 import { getNeonClient } from '@/lib/db';
-import fs from 'fs/promises';
-import path from 'path';
 import logger from '@/lib/log';
+import { readTemplate } from '@/lib/template-store';
 import { denyIfNoRepoAccess } from '@/lib/repo-access-guard';
 
 export async function POST(
@@ -119,46 +118,46 @@ export async function POST(
             // Collect files to add by reading templates
             filesToAdd = [];
             for (const standard of fixableStandards) {
-                let templatePath: string;
+                let templateKey: string;
                 let targetPath: string;
 
                 // Handle special cases for file paths
                 if (standard.standard_type === 'codeowners') {
-                    templatePath = path.join(process.cwd(), 'templates', '.github', 'CODEOWNERS');
+                    templateKey = '.github/CODEOWNERS';
                     targetPath = '.github/CODEOWNERS';
                 } else if (standard.standard_type === 'copilot_instructions') {
-                    templatePath = path.join(process.cwd(), 'templates', '.github', 'copilot-instructions.md');
+                    templateKey = '.github/copilot-instructions.md';
                     targetPath = '.github/copilot-instructions.md';
                 } else if (standard.standard_type === 'funding') {
-                    templatePath = path.join(process.cwd(), 'templates', '.github', 'FUNDING.yml');
+                    templateKey = '.github/FUNDING.yml';
                     targetPath = '.github/FUNDING.yml';
                 } else if (standard.standard_type === 'pr_template') {
-                    templatePath = path.join(process.cwd(), 'templates', '.github', 'pull_request_template.md');
+                    templateKey = '.github/pull_request_template.md';
                     targetPath = '.github/pull_request_template.md';
                 } else if (standard.standard_type === 'issue_template') {
                     // Use a concrete issue template file (bug_report)
-                    templatePath = path.join(process.cwd(), 'templates', '.github', 'ISSUE_TEMPLATE', 'bug_report.md');
+                    templateKey = '.github/ISSUE_TEMPLATE/bug_report.md';
                     targetPath = '.github/ISSUE_TEMPLATE/bug_report.md';
                 } else if (standard.standard_type === 'license') {
-                    templatePath = path.join(process.cwd(), 'templates', 'community-standards', 'LICENSE');
+                    templateKey = 'community-standards/LICENSE';
                     targetPath = 'LICENSE';
                 } else if (standard.standard_type === 'flow_tasks_prompt') {
-                    templatePath = path.join(process.cwd(), 'templates', '.github', 'prompts', 'FLOW-TASKS.md');
+                    templateKey = '.github/prompts/FLOW-TASKS.md';
                     targetPath = '.github/prompts/FLOW-TASKS.md';
                 } else if (standard.standard_type === 'handoff_prompt') {
-                    templatePath = path.join(process.cwd(), 'templates', '.github', 'prompts', 'HANDOFF.md');
+                    templateKey = '.github/prompts/HANDOFF.md';
                     targetPath = '.github/prompts/HANDOFF.md';
                 } else if (['contributing', 'code_of_conduct', 'security', 'changelog', 'roadmap', 'metrics', 'code_of_conduct', 'features', 'tasks'].includes(standard.standard_type)) {
                     // Community standards are in templates/community-standards/
-                    templatePath = path.join(process.cwd(), 'templates', 'community-standards', `${standard.standard_type.toUpperCase()}.md`);
+                    templateKey = `community-standards/${standard.standard_type.toUpperCase()}.md`;
                     targetPath = `${standard.standard_type.toUpperCase()}.md`;
                 } else {
-                    templatePath = path.join(process.cwd(), 'templates', `${standard.standard_type.toUpperCase()}.md`);
+                    templateKey = `${standard.standard_type.toUpperCase()}.md`;
                     targetPath = `${standard.standard_type.toUpperCase()}.md`;
                 }
 
                 try {
-                    const content = await fs.readFile(/*turbopackIgnore: true*/ templatePath, 'utf-8');
+                    const content = await readTemplate(templateKey);
                     filesToAdd.push({
                         path: targetPath,
                         content

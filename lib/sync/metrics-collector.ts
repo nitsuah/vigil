@@ -25,7 +25,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
         // Use pushedAt from repo metadata as last commit approximation
         lastCommitDate = repo.pushedAt;
     } catch (e) {
-        console.warn(`Failed to get commit data for ${repo.fullName}`, e);
+        console.warn('Failed to get commit data for %s', repo.fullName, e);
     }
 
     try {
@@ -33,7 +33,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
         const prs = await github.getPullRequests(repo.name, owner);
         openPrs = prs.length;
     } catch (e) {
-        console.warn(`Failed to fetch PRs for ${repo.fullName}`, e);
+        console.warn('Failed to fetch PRs for %s', repo.fullName, e);
     }
 
     if (openPrs > 0) {
@@ -44,7 +44,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
             staleReviewCount = readiness.staleReviewCount;
             staleReviewPrNumbers = readiness.staleReviewPrNumbers;
         } catch (e) {
-            console.warn(`Failed to fetch PR readiness for ${repo.fullName}`, e);
+            console.warn('Failed to fetch PR readiness for %s', repo.fullName, e);
         }
     }
 
@@ -54,7 +54,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
         const branches = await github.getBranches(repo.name, owner);
         branchesCount = branches.length;
     } catch (e) {
-        console.warn(`Could not get branches for ${repo.name}:`, (e as Error).message);
+        console.warn('Could not get branches for %s:', repo.name, (e as Error).message);
     }
 
     // Fetch zombie (stale long-lived) branches — excludes the default branch
@@ -63,7 +63,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
         const zombieBranches = await github.getZombieBranches(repo.name, owner);
         zombieBranchCount = zombieBranches.filter((b) => b.name !== repo.defaultBranch).length;
     } catch (e) {
-        console.warn(`Could not get zombie branches for ${repo.name}:`, (e as Error).message);
+        console.warn('Could not get zombie branches for %s:', repo.name, (e as Error).message);
     }
 
     // Fetch README last updated
@@ -71,7 +71,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
     try {
         readmeLastUpdated = await github.getFileLastModified(repo.name, 'README.md', owner);
     } catch (e) {
-        console.warn(`Could not get README last modified for ${repo.name}:`, (e as Error).message);
+        console.warn('Could not get README last modified for %s:', repo.name, (e as Error).message);
     }
 
     // Fetch LOC (Lines of Code) metrics
@@ -83,7 +83,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
         // GitHub returns bytes, rough estimate: 1 LOC ~= 50 bytes (average line length)
         totalLoc = Math.round(Object.values(languageStats).reduce((sum, bytes) => sum + bytes, 0) / 50);
     } catch (e) {
-        console.warn(`Could not get language stats for ${repo.name}:`, (e as Error).message);
+        console.warn('Could not get language stats for %s:', repo.name, (e as Error).message);
     }
 
     // Fetch CI/CD status from GitHub Actions
@@ -96,7 +96,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
         ciLastRun = workflowData.lastRun;
         ciWorkflowName = workflowData.workflowName;
     } catch (e) {
-        console.warn(`Could not get workflow runs for ${repo.name}:`, (e as Error).message);
+        console.warn('Could not get workflow runs for %s:', repo.name, (e as Error).message);
     }
 
     // Fetch vulnerability alerts
@@ -109,7 +109,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
         vulnCriticalCount = vulnData.critical;
         vulnHighCount = vulnData.high;
     } catch (e) {
-        console.warn(`Could not get vulnerability alerts for ${repo.name}:`, (e as Error).message);
+        console.warn('Could not get vulnerability alerts for %s:', repo.name, (e as Error).message);
     }
 
     // Fetch contributor metrics
@@ -122,7 +122,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
         commitFrequency = contributorStats.commitFrequency;
         busFactor = contributorStats.busFactor;
     } catch (e) {
-        console.warn(`Could not get contributor stats for ${repo.name}:`, (e as Error).message);
+        console.warn('Could not get contributor stats for %s:', repo.name, (e as Error).message);
     }
 
     // Fetch PR merge time
@@ -131,7 +131,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
         const prStats = await github.getPullRequestStats(repo.name, owner);
         avgPrMergeTimeHours = prStats.avgMergeTimeHours;
     } catch (e) {
-        console.warn(`Could not get PR stats for ${repo.name}:`, (e as Error).message);
+        console.warn('Could not get PR stats for %s:', repo.name, (e as Error).message);
     }
 
     // Fetch issues. Both counts stay NULL if the scan fails, so the health score
@@ -144,14 +144,14 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
         const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000;
         staleIssuesCount = issues.filter((issue) => new Date(issue.updatedAt).getTime() < ninetyDaysAgo).length;
     } catch (e) {
-        console.warn(`Could not get issues for ${repo.name}:`, (e as Error).message);
+        console.warn('Could not get issues for %s:', repo.name, (e as Error).message);
     }
 
     let issueCategoryCounts: IssueCategorySnapshot | null = null;
     try {
         issueCategoryCounts = summarizeOpenIssues(await github.getOpenIssueLabels(repo.name, owner));
     } catch (e) {
-        console.warn(`Could not get issue labels for ${repo.name}:`, (e as Error).message);
+        console.warn('Could not get issue labels for %s:', repo.name, (e as Error).message);
     }
 
     // Fetch security configuration
@@ -176,7 +176,7 @@ export async function syncRepoStats(repo: RepoMetadata, github: GitHubClient, db
         secretScanningEnabled = securityConfig.secretScanningEnabled;
         secretScanningAlertCount = securityConfig.secretScanningAlertCount;
     } catch (e) {
-        console.warn(`Could not get security config for ${repo.name}:`, (e as Error).message);
+        console.warn('Could not get security config for %s:', repo.name, (e as Error).message);
     }
 
     // Upsert repo with new metrics

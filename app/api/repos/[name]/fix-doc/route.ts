@@ -4,10 +4,10 @@ import { auth } from '@/auth';
 import { GitHubClient } from '@/lib/github';
 import { getNeonClient } from '@/lib/db';
 import { parseGitHubError, getOrgAuthInstructions } from '@/lib/github-errors';
-import fs from 'fs/promises';
 import path from 'path';
 import logger from '@/lib/log';
 import { resolveDocTargetPath, DOC_TARGET_PATHS } from '@/lib/doc-target-paths';
+import { readTemplate } from '@/lib/template-store';
 import { denyIfNoRepoAccess } from '@/lib/repo-access-guard';
 
 export async function POST(
@@ -100,10 +100,10 @@ export async function POST(
             }
 
             // Always use process.cwd() which should be the project root when Next.js runs
-            const templatePath = path.join(process.cwd(), 'templates', templateSourcePath);
+            const templatePath = `templates/${templateSourcePath}`;
 
             try {
-                content = await fs.readFile(templatePath, 'utf-8');
+                content = await readTemplate(templateSourcePath);
                 targetPath = approvedTarget;
             } catch (error) {
                 logger.warn(`[fix-doc] Template not found:`, {

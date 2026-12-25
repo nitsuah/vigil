@@ -205,7 +205,7 @@ export function useRepoPolling(
           await onRefreshRef.current(repoName);
         }
       } catch (err) {
-        console.error(`[useRepoPolling] refresh failed for "${repoName}":`, err);
+        console.error('[useRepoPolling] refresh failed for "%s":', repoName, err);
       }
       if (expandedReposRef.current.has(repoName)) {
         scheduleOneRef.current(repoName);

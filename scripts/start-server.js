@@ -41,7 +41,8 @@ async function startServer() {
 
   const server = spawn('next', ['start', '-p', port], {
     stdio: 'inherit',
-    shell: true,
+    // Only Windows needs a shell here: there `next` is a .cmd shim.
+    shell: process.platform === 'win32',
     env: { ...process.env, PORT: String(port) }
   });
 

@@ -4,9 +4,8 @@ import logger from '@/lib/log';
 import { auth } from '@/auth';
 import { GitHubClient } from '@/lib/github';
 import { getNeonClient } from '@/lib/db';
-import fs from 'fs/promises';
-import path from 'path';
 import { denyIfNoRepoAccess } from '@/lib/repo-access-guard';
+import { readTemplate } from '@/lib/template-store';
 
 export async function POST(
     request: NextRequest,
@@ -58,9 +57,8 @@ export async function POST(
 
             filesToCreate = [];
             for (const docType of missingDocs) {
-                const templatePath = path.join(process.cwd(), 'templates', `${docType.toUpperCase()}.md`);
                 try {
-                    const content = await fs.readFile(templatePath, 'utf-8');
+                    const content = await readTemplate(`${docType.toUpperCase()}.md`);
                     filesToCreate.push({
                         path: `${docType.toUpperCase()}.md`,
                         content

@@ -29,11 +29,12 @@ export class RowErrorBoundary extends Component<RowErrorBoundaryProps, RowErrorB
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error(
-      `Failed to render details${this.props.repoName ? ` for ${this.props.repoName}` : ''}:`,
-      error,
-      info.componentStack
-    );
+    const { repoName } = this.props;
+    if (repoName) {
+      console.error('Failed to render details for %s:', repoName, error, info.componentStack);
+    } else {
+      console.error('Failed to render details:', error, info.componentStack);
+    }
   }
 
   private retry = (): void => {
