@@ -7,6 +7,7 @@ import { createKeyedSerialQueue } from '@/lib/keyed-serial-queue';
 import type { FilePreview } from './repo-actions/pr-creation';
 import { getFileNameForPractice, getLanguageForPractice } from './repo-actions/practice-files';
 import { createPRCreationHandlers } from './repo-actions/pr-creation';
+import { missingDocTypes, missingPracticeTypes, missingStandardTypes, repoNameFrom, skippedSummary } from './repo-actions/selectors';
 
 export function useRepoActions(
   refetchRepos: () => Promise<void>,
@@ -122,7 +123,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
     // Fetch template previews
     try {
       setFixingDoc(true);
-      const repoName = fullRepoName.includes('/') ? fullRepoName.split('/')[1] : fullRepoName;
+      const repoName = repoNameFrom(fullRepoName);
 
       // If no missing docs provided, fetch from repo details
       let docsToFix: string[] = missingDocs || [];
@@ -133,10 +134,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
           return;
         }
         const details = await detailsRes.json();
-        const statuses = details.docStatuses || [];
-        docsToFix = statuses
-          .filter((d: { exists: boolean; doc_type: string }) => !d.exists && ['roadmap', 'tasks', 'metrics', 'features', 'readme'].includes(d.doc_type))
-          .map((d: { doc_type: string }) => d.doc_type);
+        docsToFix = missingDocTypes(details.docStatuses || []);
       }
 
       if (docsToFix.length === 0) {
@@ -168,7 +166,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
   };
 
   const handleFixDoc = async (fullRepoName: string, docType: string) => {
-    const repoName = fullRepoName.includes('/') ? fullRepoName.split('/')[1] : fullRepoName;
+    const repoName = repoNameFrom(fullRepoName);
     // Show preview modal first
     try {
       setFixingDoc(true);
@@ -199,7 +197,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
     // Use the preview modal flow for community standards where templates exist
     try {
       setFixingDoc(true);
-      const repoName = fullRepoName.includes('/') ? fullRepoName.split('/')[1] : fullRepoName;
+      const repoName = repoNameFrom(fullRepoName);
 
       const previewRes = await fetch('/api/preview-templates', {
         method: 'POST',
@@ -241,7 +239,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
   };
 
   const handleFixAllStandards = async (fullRepoName: string) => {
-    const repoName = fullRepoName.includes('/') ? fullRepoName.split('/')[1] : fullRepoName;
+    const repoName = repoNameFrom(fullRepoName);
     // Load previews for ALL missing supported community standards and open modal
     try {
       setFixingDoc(true);
@@ -253,26 +251,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
       }
       const details = await detailsRes.json();
 
-      // Supported standards that have template mappings
-      const SUPPORTED_STANDARD_TYPES = [
-        'code_of_conduct',
-        'contributing',
-        'security',
-        'changelog',
-        'license',
-        'codeowners',
-        'copilot_instructions',
-        'funding',
-        'pr_template',
-        'issue_template',
-        'flow_tasks_prompt',
-        'handoff_prompt'
-      ];
-
-      const missingStandards: string[] = (details.communityStandards || [])
-        .filter((s: { status: string }) => s.status === 'missing')
-        .map((s: { standard_type: string }) => s.standard_type)
-        .filter((t: string) => SUPPORTED_STANDARD_TYPES.includes(t));
+      const missingStandards = missingStandardTypes(details.communityStandards || []);
 
       if (missingStandards.length === 0) {
         setToastMessage('No fixable missing standards');
@@ -303,7 +282,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
   };
 
   const handleFixPractice = async (fullRepoName: string, practiceType: string) => {
-    const repoName = fullRepoName.includes('/') ? fullRepoName.split('/')[1] : fullRepoName;
+    const repoName = repoNameFrom(fullRepoName);
     // Generate AI-powered, context-aware best practice fix
     try {
       setFixingDoc(true);
@@ -371,7 +350,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
       setFixingDoc(true);
 
       // Extract just the repo name for database lookup
-      const repoName = fullRepoName.includes('/') ? fullRepoName.split('/')[1] : fullRepoName;
+      const repoName = repoNameFrom(fullRepoName);
 
       // Get repo details to check which practices are actually missing
       const detailsRes = await fetch(`/api/repo-details/${repoName}`);
@@ -382,11 +361,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
       const details = await detailsRes.json();
       const bestPractices: BestPractice[] = details.bestPractices || [];
 
-      // Get fixable missing practices
-      const fixablePractices = ['dependabot', 'env_template', 'docker', 'deploy_badge', 'ci_cd', 'gitignore', 'pre_commit_hooks', 'testing_framework', 'linting', 'visual_docs'];
-      const missingPractices = bestPractices
-        .filter((p: BestPractice) => p.status === 'missing' && fixablePractices.includes(p.practice_type))
-        .map((p: BestPractice) => p.practice_type);
+      const missingPractices = missingPracticeTypes(bestPractices);
 
       if (missingPractices.length === 0) {
         setToastMessage('No fixable missing practices');
@@ -410,7 +385,7 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
         skipped?: Array<{ practiceType: string; reason: string }>;
       };
       // Practices that do not fit this repo are left out; say why instead of failing silently
-      const skippedNote = (skipped ?? []).map((s) => `${s.practiceType}: ${s.reason}`).join('; ');
+      const skippedNote = skippedSummary(skipped);
       if (!previews || previews.length === 0) {
         setToastMessage(skippedNote ? `Nothing to add. Skipped ${skippedNote}` : 'No templates to add');
         return;
