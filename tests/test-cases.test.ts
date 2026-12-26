@@ -41,9 +41,11 @@ describe('parseTestFile', () => {
 describe('isTestFile', () => {
   it('returns true for files with .test extension', () => {
     expect(isTestFile('__tests__/folder')).toBe(true);
+    expect(isTestFile('example.test.ts')).toBe(true);
   });
 
   it('returns false for files without test extensions', () => {
     expect(isTestFile('my-test.js')).toBe(false);
+    expect(isTestFile('example.test.ts')).toBe(true);
   });
 });
