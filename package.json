@@ -72,7 +72,7 @@
     "tailwindcss": "^4",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.16",
-    "typescript": "~6.0",
+    "typescript": "~7.1",
     "vitest": "^5.0.0",
     "wrangler": "^4.177.0",
     "sharp": "^0.35.6"
