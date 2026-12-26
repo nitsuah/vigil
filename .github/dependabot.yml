@@ -19,6 +19,10 @@ updates:
       # Remove once those plugins ship eslint-10-compatible releases.
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
+      # typescript-eslint and eslint-config-next cap typescript below 6.1.
+      # Remove once both accept 7.x (typescript-eslint issue 10940).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     cooldown:
