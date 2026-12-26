@@ -49,10 +49,10 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
-    "@netlify/functions": "^7.0.0",
+    "@netlify/functions": "^7.1.1",
     "@netlify/plugin-nextjs": "^5.16.13",
     "@opennextjs/cloudflare": "^1.21.2",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
@@ -75,7 +75,7 @@
     "typescript": "~6.0",
     "vitest": "^5.0.0",
     "wrangler": "^4.177.0",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   },
   "overrides": {
     "ws": "^8.23.0",
