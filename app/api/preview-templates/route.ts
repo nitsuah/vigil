@@ -13,6 +13,7 @@ import {
   type RepoStack,
   type SkippedPractice,
 } from '@/lib/repo-stack';
+import { renderChangelog, repoHasTags } from '@/lib/generator-rules';
 
 // Practice types that represent best practices rather than documentation
 const PRACTICE_TYPES = [
@@ -524,6 +525,11 @@ export async function POST(request: NextRequest) {
       try {
         let content = await readTemplate(finalPath);
         if (normalized === 'dependabot' && repoContext.stack) content = adaptDependabot(content, repoContext.stack);
+        if (normalized === 'changelog' && repoContext.owner) {
+          const { owner, repo } = repoContext;
+          const octokit = new Octokit({ auth: session.accessToken });
+          content = renderChangelog(content, { owner, repo, hasTags: await repoHasTags(octokit, owner, repo) });
+        }
         const isPractice = PRACTICE_TYPES.includes(normalized as typeof PRACTICE_TYPES[number]);
         previews.push({
           path: filename.replace(/\\/g, '/'),
