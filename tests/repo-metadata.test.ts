@@ -1,130 +1,38 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { syncRepoMetadata } from '../lib/sync/repo-metadata';
 
+vi.mock('../lib/db', () => ({ ensureSchema: vi.fn() }));
+
 describe('syncRepoMetadata', () => {
-  it('inserts new repo without error', async () => {
-    // Mock db object with a simple query method
-    const db = {
-      query: () => Promise.resolve(),
-    };
-
+  it('generates correct SQL with ON CONFLICT and required parameters', async () => {
+    const db = vi.fn().mockResolvedValue(undefined);
     await syncRepoMetadata(
       {
-        name: 'repo1',
-        fullName: 'org/repo1',
-        description: 'desc',
-        language: 'js',
-        stars: 5,
-        forks: 0,
-        openIssues: 2,
-        url: 'https://github.com/org/repo1',
-        homepage: 'https://example.com',
-        topics: ['a'],
-        pushedAt: 1620000000,
-        archived: false,
-        isPrivate: false
-      },
-      db
-    );
-  });
-
-  it('updates existing repo with ON CONFLICT DO UPDATE', async () => {
-    const db = {
-      query: () => Promise.resolve(),
-    };
-
-    await syncRepoMetadata(
-      {
-        name: 'repo2',
-        fullName: 'org/repo2',
-        description: 'updated',
-        language: 'py',
-        stars: 3,
-        forks: 1,
-        openIssues: 0,
-        url: 'https://github.com/org/repo2',
-        homepage: 'https://example.com',
-        topics: ['py'],
-        pushedAt: 1630000000,
-        archived: true,
-        isPrivate: false
-      },
-      db
-    );
-  });
-
-  it('handles empty repo metadata', async () => {
-    const db = {
-      query: () => Promise.resolve(),
-    };
-
-    await syncRepoMetadata(
-      {
-        name: 'repo3',
-        fullName: 'org/repo3',
-        description: '',
-        language: '',
-        stars: 0,
-        forks: 0,
-        openIssues: 0,
-        url: '',
-        homepage: '',
-        topics: [],
-        pushedAt: 0,
-        archived: false,
-        isPrivate: false
-      },
-      db
-    );
-  });
-
-  it('maintains archived status for archived repos', async () => {
-    const db = {
-      query: () => Promise.resolve(),
-    };
-
-    await syncRepoMetadata(
-      {
-        name: 'repo4',
-        fullName: 'org/repo4',
+        name: 'test-repo',
+        fullName: 'org/test-repo',
         description: 'test',
         language: 'ts',
-        stars: 0,
+        stars: 10,
         forks: 0,
         openIssues: 0,
-        url: 'https://github.com/org/repo4',
-        homepage: '',
-        topics: [],
-        pushedAt: 1700000000,
-        archived: true,
-        isPrivate: false
-      },
-      db
-    );
-  });
-
-  it('sets visibility_verified to TRUE for private repos', async () => {
-    const db = {
-      query: () => Promise.resolve(),
-    };
-
-    await syncRepoMetadata(
-      {
-        name: 'repo5',
-        fullName: 'org/repo5',
-        description: 'check',
-        language: 'go',
-        stars: 1,
-        forks: 0,
-        openIssues: 0,
-        url: 'https://github.com/org/repo5',
+        url: 'https://github.com/org/test-repo',
         homepage: 'https://example.com',
-        topics: ['check'],
-        pushedAt: 1600000000,
-        archived: false,
-        isPrivate: true
+        topics: ['ts'],
+        pushedAt: '2021-05-03T00:00:00Z',
+        archived: true,
+        isPrivate: false,
+        defaultBranch: 'main',
+        createdAt: '2021-05-01T00:00:00Z',
+        updatedAt: '2021-05-02T00:00:00Z',
+        isFork: false,
       },
       db
     );
+    expect(db.mock.calls[0][0].join('?')).toContain('ON CONFLICT (full_name) DO UPDATE');
+    expect(db.mock.calls[0][0].join('?')).toContain('visibility_verified = TRUE');
+    expect(db.mock.calls[0][0].join('?')).toContain('last_synced = NOW()');
+    const params = db.mock.calls[0].slice(1);
+    expect(params).toContain(true);
+    expect(params).toContain(false);
   });
 });
