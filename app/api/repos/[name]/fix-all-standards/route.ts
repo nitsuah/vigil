@@ -5,6 +5,8 @@ import { getNeonClient } from '@/lib/db';
 import logger from '@/lib/log';
 import { readTemplate } from '@/lib/template-store';
 import { denyIfNoRepoAccess } from '@/lib/repo-access-guard';
+import { Octokit } from '@octokit/rest';
+import { renderChangelog, repoHasTags } from '@/lib/generator-rules';
 
 export async function POST(
     request: NextRequest,
@@ -157,7 +159,12 @@ export async function POST(
                 }
 
                 try {
-                    const content = await readTemplate(templateKey);
+                    let content = await readTemplate(templateKey);
+                    if (standard.standard_type === 'changelog') {
+                        const repo = fullName.split('/')[1];
+                        const hasTags = await repoHasTags(new Octokit({ auth: githubToken }), owner, repo);
+                        content = renderChangelog(content, { owner, repo, hasTags });
+                    }
                     filesToAdd.push({
                         path: targetPath,
                         content
