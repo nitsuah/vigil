@@ -1,5 +1,3 @@
-// Repository table row component
-
 import React, { Fragment, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -39,19 +37,19 @@ import { getTypeIcon } from './repo-row/repo-row-utils';
 interface RepoTableRowProps {
   repo: Repo;
   details: RepoDetails | undefined;
-  isLoadingDetails?: boolean;
-  isExpanded: boolean;
-  fixingDoc: boolean;
-  syncingRepo: string | null;
-  generatingSummary: string | null;
-  isAuthenticated?: boolean;
-  expandedHealth: boolean;
-  onToggleHealth: () => void;
-  expandedDocs: boolean;
-  onToggleDocs: () => void;
-  onToggleExpanded: () => void;
-  onRemove: () => void;
-  onFixAllDocs: () => void;
+  isLoadingDetails = false;
+  isExpanded;
+  fixingDoc;
+  syncingRepo;
+  generatingSummary,
+  isAuthenticated = true,
+  expandedHealth,
+  onToggleHealth,
+  expandedDocs,
+  onToggleDocs,
+  onToggleExpanded,
+  onRemove,
+  onFixAllDocs,
   onFixDoc: (docType: string) => void;
   onFixStandard: (standardType: string) => void;
   onFixAllStandards: () => void;
@@ -62,8 +60,9 @@ interface RepoTableRowProps {
   onUnhide?: () => void;
   onDelete?: () => void;
   onOpenChat?: () => void;
-  /** Writes a tier change into the dashboard's shared repo list. */
   onTierChange?: (tier: RepoTier | null) => void;
+  /** Callback to toggle zombie branch selection and open the bulk delete modal */
+  onToggleZombieBranches: (repoId: string, count: number) => void;
 }
 
 export function RepoTableRow({
@@ -93,6 +92,7 @@ export function RepoTableRow({
   onDelete,
   onOpenChat,
   onTierChange,
+  onToggleZombieBranches,
 }: RepoTableRowProps) {
 
   // Centralized repo type resolution - use stored type or detect from metadata
@@ -177,7 +177,7 @@ export function RepoTableRow({
               className={`font-medium transition-colors hover:underline ${repo.is_hidden
                   ? 'text-slate-500 hover:text-slate-400 decoration-slate-600'
                   : 'text-blue-400 hover:text-blue-300'
-                }`}
+              }`}
               onClick={(e) => e.stopPropagation()}
               data-tour="repo-name"
             >
@@ -192,36 +192,28 @@ export function RepoTableRow({
                 className={`p-1 rounded transition-colors ${repo.is_hidden
                     ? 'bg-slate-800 text-slate-600'
                     : 'bg-green-500/20 text-green-400 hover:bg-green-500/30'
-                  }`}
+                }`}
                 title="Visit Homepage"
                 onClick={(e) => e.stopPropagation()}
               >
                 <Play className="h-4 w-4 fill-current" />
               </a>
             )}
-            {!repo.is_hidden && detectActivityState(repo.last_commit_date) === ActivityState.Maintenance && (
-              <span
-                className="px-1.5 py-0.5 rounded bg-slate-700/60 text-slate-300 text-[10px] font-semibold uppercase tracking-wide"
-                title={`No commits in ${MAINTENANCE_MODE_DAYS}+ days — maintenance mode`}
-              >
-                maintenance
-              </span>
-            )}
-            <PrBadges repo={repo} />
             {!repo.is_hidden && repo.zombie_branch_count !== undefined && repo.zombie_branch_count > 0 && (
-              <a
-                href={`${repo.url}/branches`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleZombieBranches(repo.id, repo.zombie_branch_count);
+                }}
                 className="relative p-1 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 rounded transition-colors"
                 title={`${repo.zombie_branch_count} stale branch(es) with no commits in 30+ days`}
-                onClick={(e) => e.stopPropagation()}
               >
                 <GitBranch className="h-4 w-4" />
                 <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
                   {repo.zombie_branch_count}
                 </span>
-              </a>
+              </button>
             )}
             {/* Open Issues and Vulnerability Alerts */}
             {!repo.is_hidden && (repo.open_issues_count ?? 0) > 0 && (
@@ -265,7 +257,7 @@ export function RepoTableRow({
             {/* Language Icon/Label */}
             {repo.language && (
               <span
-                className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold flex-shrink-0 ${getLanguageColor(
+                className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${getLanguageColor(
                   repo.language
                 )}`}
                 title={repo.language}
@@ -407,8 +399,7 @@ export function RepoTableRow({
                         ? 'bg-green-500/20 text-green-400 hover:bg-green-500/30'
                         : 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
                       }`}
-                    title={`CI/CD ${repo.ci_status === 'passing' ? 'Passing' : 'Failing'}${repo.ci_workflow_name ? ` - ${repo.ci_workflow_name}` : ''
-                      }${repo.ci_last_run ? ` (${new Date(repo.ci_last_run).toLocaleDateString()})` : ''}`}
+                    title={`CI/CD ${repo.ci_status === 'passing' ? 'Passing' : 'Failing'}${repo.ci_workflow_name ? ` - ${repo.ci_workflow_name}` : ''}${repo.ci_last_run ? ` (${new Date(repo.ci_last_run).toLocaleDateString()})` : ''}`}
                     onClick={(e) => e.stopPropagation()}
                   >
                     {repo.ci_status === 'passing' ? (
