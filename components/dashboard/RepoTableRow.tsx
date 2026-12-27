@@ -1,5 +1,3 @@
-// Repository table row component
-
 import React, { Fragment, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -68,33 +66,33 @@ interface RepoTableRowProps {
 }
 
 export function RepoTableRow({
-  repo: Repo,
-  details: RepoDetails | undefined,
-  isLoadingDetails?: boolean,
-  isExpanded: boolean,
-  fixingDoc: boolean,
-  syncingRepo: string | null,
-  generatingSummary: string | null,
+  repo: repo,
+  details: details,
+  isLoadingDetails,
+  isExpanded,
+  fixingDoc,
+  syncingRepo,
+  generatingSummary,
   isAuthenticated = true,
-  expandedHealth: boolean,
-  onToggleHealth: () => void,
-  expandedDocs: boolean,
-  onToggleDocs: () => void,
-  onToggleExpanded: () => void,
-  onRemove: () => void,
-  onFixAllDocs: () => void,
-  onFixDoc: (docType: string) => void,
-  onFixStandard: (standardType: string) => void,
-  onFixAllStandards: () => void,
-  onFixPractice: (practiceType: string) => void,
-  onFixAllPractices: () => void,
-  onGenerateSummary: () => void,
-  onSyncSingleRepo: () => void,
-  onUnhide?: () => void,
-  onDelete?: () => void,
-  onOpenChat?: () => void,
-  onToggleZombieBranches?: () => void,
-  onTierChange?: (tier: RepoTier | null) => void,
+  expandedHealth,
+  onToggleHealth,
+  expandedDocs,
+  onToggleDocs,
+  onToggleExpanded,
+  onRemove,
+  onFixAllDocs,
+  onFixDoc,
+  onFixStandard,
+  onFixAllStandards,
+  onFixPractice,
+  onFixAllPractices,
+  onGenerateSummary,
+  onSyncSingleRepo,
+  onUnhide,
+  onDelete,
+  onOpenChat,
+  onToggleZombieBranches,
+  onTierChange,
 }: RepoTableRowProps) {
 
   // Centralized repo type resolution - use stored type or detect from metadata
@@ -179,7 +177,7 @@ export function RepoTableRow({
               className={`font-medium transition-colors hover:underline ${repo.is_hidden
                   ? 'text-slate-500 hover:text-slate-400 decoration-slate-600'
                   : 'text-blue-400 hover:text-blue-300'
-                }`}
+              }`}
               onClick={(e) => e.stopPropagation()}
               data-tour="repo-name"
             >
@@ -194,7 +192,7 @@ export function RepoTableRow({
                 className={`p-1 rounded transition-colors ${repo.is_hidden
                     ? 'bg-slate-800 text-slate-600'
                     : 'bg-green-500/20 text-green-400 hover:bg-green-500/30'
-                  }`}
+                }`}
                 title="Visit Homepage"
                 onClick={(e) => e.stopPropagation()}
               >
@@ -408,9 +406,8 @@ export function RepoTableRow({
                     className={`p-1 rounded transition-colors ${repo.ci_status === 'passing'
                         ? 'bg-green-500/20 text-green-400 hover:bg-green-500/30'
                         : 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
-                      }`}
-                    title={`CI/CD ${repo.ci_status === 'passing' ? 'Passing' : 'Failing'}${repo.ci_workflow_name ? ` - ${repo.ci_workflow_name}` : ''
-                      }${repo.ci_last_run ? ` (${new Date(repo.ci_last_run).toLocaleDateString()})` : ''}`}
+                    }`}
+                    title={`CI/CD ${repo.ci_status === 'passing' ? 'Passing' : 'Failing'}${repo.ci_workflow_name ? ` - ${repo.ci_workflow_name}` : ''}${repo.ci_last_run ? ` (${new Date(repo.ci_last_run).toLocaleDateString()})` : ''}`}
                     onClick={(e) => e.stopPropagation()}
                   >
                     {repo.ci_status === 'passing' ? (
