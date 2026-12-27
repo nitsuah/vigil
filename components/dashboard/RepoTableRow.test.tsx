@@ -146,6 +146,7 @@ function baseProps(
     onFixAllPractices: vi.fn(),
     onGenerateSummary: vi.fn(),
     onSyncSingleRepo: vi.fn(),
+    onToggleZombieBranches: vi.fn(),
     ...overrides,
   };
 }

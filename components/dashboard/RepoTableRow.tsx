@@ -62,6 +62,7 @@ interface RepoTableRowProps {
   onUnhide?: () => void;
   onDelete?: () => void;
   onOpenChat?: () => void;
+  onToggleZombieBranches: () => void;
   /** Writes a tier change into the dashboard's shared repo list. */
   onTierChange?: (tier: RepoTier | null) => void;
 }
@@ -92,6 +93,7 @@ export function RepoTableRow({
   onUnhide,
   onDelete,
   onOpenChat,
+  onToggleZombieBranches,
   onTierChange,
 }: RepoTableRowProps) {
 
@@ -220,6 +222,15 @@ export function RepoTableRow({
                 <GitBranch className="h-4 w-4" />
                 <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
                   {repo.zombie_branch_count}
+                </span>
+                <span className="absolute -top-1 -right-2 bg-rose-600 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center" title="Open stale branch list">
+                  <XCircle
+  className="h-4 w-4 cursor-pointer"
+  onClick={(e) => {
+    e.stopPropagation();
+    onToggleZombieBranches?.();
+  }}
+/>
                 </span>
               </a>
             )}
@@ -414,7 +425,13 @@ export function RepoTableRow({
                     {repo.ci_status === 'passing' ? (
                       <CheckCircle2 className="h-4 w-4" />
                     ) : (
-                      <XCircle className="h-4 w-4" />
+                      <XCircle
+  className="h-4 w-4 cursor-pointer"
+  onClick={(e) => {
+    e.stopPropagation();
+    onToggleZombieBranches?.();
+  }}
+/>
                     )}
                   </a>
                 )}
