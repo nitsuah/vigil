@@ -232,6 +232,10 @@ describe('RepoTableRow – security health badge', () => {
     expect(badge?.className).toContain('bg-red-500/20');
     expect(badge?.className).toContain('text-red-400');
   });
+  it('does not show security badge when details are not available', () => {
+    renderRow(baseProps({ details: undefined }));
+    expect(screen.queryByText(/Sec/)).toBeNull();
+  });
 
   it('shows "Sec —" placeholder when security_last_checked is null', () => {
     const repoWithoutSecurityCheck = {
