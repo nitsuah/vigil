@@ -20,7 +20,7 @@ Next Review: 2026-10-24
 
 - [ ] **Chat-driven doc management, stage 3** — check items off in TASKS.md / move shipped items to FEATURES.md directly from chat (proposal/apply/dismiss already shipped).
 - [ ] **AI-assisted roadmap management** — auto-suggest items from repo health signals and auto-update progress from linked PR/issue state.
-- [ ] **Technical-debt trending + zombie-branch detection** — velocity trending shipped (`repo_snapshots`); debt signals and a stale-branch cleanup view remain.
+- [ ] **Technical-debt trending + zombie-branch detection** — velocity trending shipped (`repo_snapshots`); stale-branch bulk delete shipped; debt signals remain.
 - [x] **Click-to-detail relationship map** — node details and depth cues on `RelationshipMap`; a full 3D engine stays out of scope. Done 2026-12-29.
 
 - [ ] **Visual best practices epic** — `visual_docs` is scored and has fix PRs and handoffs, plus the Actions PR setting check, journeys detection and `/api/context` `visual_setup` (2026-10-09). Still to do: journeys status, run and scaffold; features-linked on the dashboard. See TASKS P1. The showcase rollout to vhs, skyview and nitsuah-io completed 2026-10-15.
