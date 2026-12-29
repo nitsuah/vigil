@@ -3,6 +3,7 @@ import { auth } from '@/auth';
 import { GitHubClient } from '@/lib/github';
 import { getNeonClient } from '@/lib/db';
 import path from 'path';
+import { addDeployBadge, deployWorkflow } from '@/lib/generator-rules';
 import logger from '@/lib/log';
 import { denyIfNoRepoAccess } from '@/lib/repo-access-guard';
 import { readTemplate } from '@/lib/template-store';
@@ -112,39 +113,26 @@ export async function POST(
             break;
           }
           case 'deploy_badge': {
-            try {
-              const readme = await github.getFileContent(repoName, 'README.md');
-              if (!readme) {
-                // If README missing, skip gracefully
-                logger.warn('README.md not found for deploy_badge');
-                break;
-              }
-              if (readme.includes('api.netlify.com/api/v1/badges')) {
-                break; // already present
-              }
-              const hasNetlify = await github.getFileContent(repoName, 'netlify.toml');
-            if (!hasNetlify) {
-              logger.warn('netlify.toml not found - cannot add badge with site ID');
+            const workflows = await github.getOctokit().repos
+              .getContent({ owner, repo: repoName, path: '.github/workflows' })
+              .then(({ data }) => (Array.isArray(data) ? data.map((f) => f.name) : []))
+              .catch(() => []);
+            const workflow = deployWorkflow(workflows);
+            const readme = workflow ? await github.getFileContent(repoName, 'README.md').catch(() => null) : null;
+            const newReadme = workflow && readme ? addDeployBadge(readme, owner, repoName, workflow) : null;
+            if (!newReadme) {
+              skipped.push({
+                practiceType: 'deploy_badge',
+                reason: !workflow
+                  ? 'no deploy workflow in .github/workflows to point a badge at'
+                  : readme ? 'README.md already has this badge' : 'README.md could not be read',
+              });
               break;
             }
-            const lines = readme.split('\n');
-            const badgeMarkdown = `[![Netlify Status](https://api.netlify.com/api/v1/badges/YOUR_SITE_ID/deploy-status)](https://app.netlify.com/sites/YOUR_SITE_NAME/deploys)`;
-            let insertIndex = 0;
-            for (let i = 0; i < lines.length; i++) {
-              if (lines[i].trim().startsWith('#')) {
-                insertIndex = i + 1;
-                break;
-              }
-            }
-            lines.splice(insertIndex, 0, '', badgeMarkdown);
-            const newReadme = lines.join('\n');
             filesToAdd.push({ path: 'README.md', content: newReadme });
             addedTypes.push('deploy_badge');
-          } catch (error) {
-            logger.warn('Error adding deploy badge:', error);
+            break;
           }
-          break;
-        }
         case 'ci_cd': {
           const templatePath = isPython
             ? path.posix.join('.github', 'workflows', 'ci-python.yml')
