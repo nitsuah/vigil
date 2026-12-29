@@ -6,6 +6,7 @@ import { GitHubClient } from '@/lib/github';
 import { getNeonClient } from '@/lib/db';
 import { denyIfNoRepoAccess } from '@/lib/repo-access-guard';
 import { readTemplate } from '@/lib/template-store';
+import { docSkipReason } from '@/lib/generator-rules';
 
 export async function POST(
     request: NextRequest,
@@ -28,6 +29,7 @@ export async function POST(
         const filesFromModal = body.files as Array<{path: string; content: string; docType: string}> | undefined;
 
         let filesToCreate: Array<{path: string; content: string}>;
+        const skipped: { practiceType: string; reason: string }[] = [];
 
         if (filesFromModal && filesFromModal.length > 0) {
             // Use edited content from modal
@@ -57,8 +59,13 @@ export async function POST(
 
             filesToCreate = [];
             for (const docType of missingDocs) {
+                const reason = docSkipReason(docType);
+                if (reason) {
+                    skipped.push({ practiceType: docType, reason });
+                    continue;
+                }
                 try {
-                    const content = await readTemplate(`${docType.toUpperCase()}.md`);
+                    const content = await readTemplate(`community-standards/${docType.toUpperCase()}.md`);
                     filesToCreate.push({
                         path: `${docType.toUpperCase()}.md`,
                         content
@@ -70,7 +77,7 @@ export async function POST(
         }
 
         if (filesToCreate.length === 0) {
-            return NextResponse.json({ error: 'No templates found for missing docs' }, { status: 400 });
+            return NextResponse.json({ error: 'No templates found for missing docs', skipped }, { status: 400 });
         }
 
         // Get repo owner
@@ -96,7 +103,7 @@ export async function POST(
             `docs: add missing documentation`
         );
 
-        return NextResponse.json({ success: true, prUrl, count: filesToCreate.length });
+        return NextResponse.json({ success: true, prUrl, count: filesToCreate.length, skipped });
     } catch (error: unknown) {
         logger.warn('Error fixing all docs:', error);
         return NextResponse.json({ error: 'Failed to fix docs' }, { status: 500 });
