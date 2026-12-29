@@ -177,6 +177,7 @@ Status guide: features listed here are shipped unless explicitly marked as plann
 - **Row Error Boundary**: A render error in one expanded repo row degrades only that row (with Retry); NUMERIC fields are normalized to numbers at the API boundary
 - **Production Smoke Tests**: CI runs a DB-free mocked Playwright suite, and a post-merge workflow smoke-tests the deployed app once it reports the merged commit
 - **Nightly Journeys**: six DB-free Playwright journeys (`e2e/journeys/`, the visual-docs demo portfolio, frozen clock, 12 visual baselines) run every night; failures become deduplicated `bot:journey` issues that close themselves after 3 green nights. `BUGS.md` on the `bot/journeys` branch lists open bot issues ([standard](https://github.com/nitsuah/.github/blob/main/journeys/STANDARD.md))
+- **Uptime Check**: an hourly workflow requests `/`, `/pmo` and `/test-health` and fails on a server error or Cloudflare 1102
 
 ### 🔄 Synchronization
 
