@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: README screenshots wait for every row's details before capture, so the Docs column is never caught half loaded.
+
 - Chore: Dependabot skips TypeScript major bumps until `typescript-eslint` and `eslint-config-next` accept 7.x.
 - Chore: clear Semgrep SAST findings: pin workflow actions to commit SHAs, add a Dependabot cooldown, pass console format values as arguments, read fix-route templates through `readTemplate`, pass an explicit GCM auth tag length, and build the promo page URL with `pathToFileURL`.
 - Refactor: extract EmptyRepoState and DashboardTableHead from app/HomeDashboard.tsx. (#688)
