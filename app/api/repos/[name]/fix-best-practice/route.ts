@@ -8,6 +8,7 @@ import logger from '@/lib/log';
 import { detectTemplateLanguage } from '@/lib/detectLanguage';
 import { denyIfNoRepoAccess } from '@/lib/repo-access-guard';
 import { readTemplate } from '@/lib/template-store';
+import { createJourneyLabels, journeysFiles } from '@/lib/journeys-scaffold';
 
 export async function POST(
     request: NextRequest,
@@ -107,6 +108,29 @@ export async function POST(
                 );
                 branchName = `chore-add-docker-${Date.now()}`;
                 commitMessage = 'chore: add Docker configuration';
+                break;
+            }
+
+            case 'journeys': {
+                const [repoOwner, repo] = fullName.split('/');
+                const octokit = github.getOctokit();
+                const { data: tree } = await octokit.git.getTree({ owner: repoOwner, repo, tree_sha: 'HEAD', recursive: '1' });
+                // A truncated tree could hide files that would then be overwritten.
+                if (tree.truncated) {
+                    return NextResponse.json({ error: 'Repository is too large to scaffold safely' }, { status: 400 });
+                }
+                const existing = new Set(tree.tree.map((entry) => entry.path ?? ''));
+                const files = await journeysFiles(existing, (p) => github.getFileContent(repo, p, repoOwner));
+                if (!files) {
+                    return NextResponse.json({ error: 'Journeys need a Node project with a package.json' }, { status: 400 });
+                }
+                if (files.length === 0) {
+                    return NextResponse.json({ message: 'Journeys are already set up' }, { status: 200 });
+                }
+                filesToAdd.push(...files);
+                await createJourneyLabels(octokit, repoOwner, repo);
+                branchName = `chore-add-journeys-${Date.now()}`;
+                commitMessage = 'chore: enable nightly journeys\n\nBefore merging, run `npm install -D @playwright/test@1.66.1` on this branch and commit the lockfile. See docs/JOURNEYS_HOWTO.md.';
                 break;
             }
 
