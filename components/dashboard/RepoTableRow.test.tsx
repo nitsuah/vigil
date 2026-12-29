@@ -323,3 +323,22 @@ describe('RepoTableRow security chip', () => {
     expect(chips(true, undefined)).toHaveLength(0);
   });
 });
+
+describe('RepoTableRow stale branch badge', () => {
+  const repo = { id: '1', name: 'app', full_name: 'o/app', url: 'https://github.com/o/app', zombie_branch_count: 3, topics: [] } as unknown as Repo;
+  const props = { repo, details: undefined, isExpanded: false } as unknown as Parameters<typeof RepoTableRow>[0];
+
+  it('opens the bulk-delete list without expanding the row', () => {
+    const onToggleZombieBranches = vi.fn();
+    const onToggleExpanded = vi.fn();
+    renderRow({ ...props, onToggleZombieBranches, onToggleExpanded });
+    screen.getByRole('button', { name: 'Manage 3 stale branch(es) in app' }).click();
+    expect(onToggleZombieBranches).toHaveBeenCalled();
+    expect(onToggleExpanded).not.toHaveBeenCalled();
+  });
+
+  it('links to GitHub when there is no handler', () => {
+    renderRow(props);
+    expect(screen.getByTitle(/3 stale branch/).getAttribute('href')).toBe('https://github.com/o/app/branches');
+  });
+});
