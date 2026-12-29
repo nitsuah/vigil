@@ -108,12 +108,6 @@ _None open. The rate-limiter identity item is under Done._
   - Partial 2026-10-28 (#345): scoped least-privilege keys via `MCP_SCOPED_KEYS` shipped (per-tool scopes, ACL matrix in docs/MCP.md); per-user identity and revocation remain.
   - Acceptance Criteria: `api_tokens` table storing only a hash, with `user_id`, `name`, `created_at`, `last_used_at`, `revoked_at`; tokens resolve to the owning user's `getAccessibleRepoIds` scope rather than full portfolio; a small Settings panel to create (shown once), list, and revoke; the shared `MCP_API_KEY` keeps working as the admin key.
 
-- [ ] Add zombie-branch detection.
-  - Priority: P3
-  - Context: the UI does not yet surface stale long-lived branches.
-  - Acceptance Criteria: stale branches are detected and flagged in the interface with a bulk-action dialog to delete selected branches (confirmation step, scaling across all repos); includes a "clean up hidden repos" action to safely purge DB cache for hidden/removed repos with a confirmation step noting the GH source is untouched.
-  - Status: 🟡 PARTIAL (PMO audit 2026-09-24) — detection exists (`ZombieBranch` in `lib/github/repos.ts`, `zombie_branch_count` in `lib/db.ts`) and the count renders in `RepoTableRow.tsx` / `MobileRepoCard.tsx`. The bulk-delete dialog and the "clean up hidden repos" action from the acceptance criteria are not built yet.
-
 - [ ] Add a dark and light mode toggle.
   - Priority: P3
   - Context: theme preferences are still not user-configurable.
@@ -132,7 +126,8 @@ _None open. The rate-limiter identity item is under Done._
 
 ## Done
 
-_Condensed, one line per item. Full detail lives in FEATURES.md and CHANGELOG.md. The section must stay, because vigil's own TASKS parser expects Done / In Progress / Todo._
+- [x] Zombie-branch detection with bulk delete and hidden-repo cleanup. Done 2026-12-29: see FEATURES.md.
+      _Condensed, one line per item. Full detail lives in FEATURES.md and CHANGELOG.md. The section must stay, because vigil's own TASKS parser expects Done / In Progress / Todo._
 
 - [x] Done 2026-11-23: Post-deploy smoke fixed for the Cloudflare move: `/api/version` stamps the git HEAD on hand deploys, smoke polls vigil.nitsuah.io, `netlify.toml` marked rollback-only (#353). Connecting Workers Builds to the repo is a dashboard step, tracked on #353.
 - [x] Done 2026-10-28: Journeys review findings, 2026-10-09, all fixed: confirmed relationships under "Needs review" (#276, fixed in #333), relationship graph edges crossing node labels (#277, fixed in #323), Pages site not linking the live dashboard (#279, fixed in #328).

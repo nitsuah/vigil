@@ -62,6 +62,8 @@ interface RepoTableRowProps {
   onUnhide?: () => void;
   onDelete?: () => void;
   onOpenChat?: () => void;
+  /** Opens the bulk-delete list; without it the badge links to GitHub. */
+  onToggleZombieBranches?: () => void;
   /** Writes a tier change into the dashboard's shared repo list. */
   onTierChange?: (tier: RepoTier | null) => void;
 }
@@ -92,6 +94,7 @@ export function RepoTableRow({
   onUnhide,
   onDelete,
   onOpenChat,
+  onToggleZombieBranches,
   onTierChange,
 }: RepoTableRowProps) {
 
@@ -209,19 +212,37 @@ export function RepoTableRow({
             )}
             <PrBadges repo={repo} />
             {!repo.is_hidden && repo.zombie_branch_count !== undefined && repo.zombie_branch_count > 0 && (
-              <a
-                href={`${repo.url}/branches`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="relative p-1 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 rounded transition-colors"
-                title={`${repo.zombie_branch_count} stale branch(es) with no commits in 30+ days`}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <GitBranch className="h-4 w-4" />
-                <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
-                  {repo.zombie_branch_count}
-                </span>
-              </a>
+              onToggleZombieBranches ? (
+                <button
+                  type="button"
+                  className="relative p-1 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 rounded transition-colors"
+                  title={`${repo.zombie_branch_count} stale branch(es) with no commits in 30+ days`}
+                  aria-label={`Manage ${repo.zombie_branch_count} stale branch(es) in ${repo.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleZombieBranches();
+                  }}
+                >
+                  <GitBranch className="h-4 w-4" />
+                  <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
+                    {repo.zombie_branch_count}
+                  </span>
+                </button>
+              ) : (
+                <a
+                  href={`${repo.url}/branches`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="relative p-1 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 rounded transition-colors"
+                  title={`${repo.zombie_branch_count} stale branch(es) with no commits in 30+ days`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <GitBranch className="h-4 w-4" />
+                  <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
+                    {repo.zombie_branch_count}
+                  </span>
+                </a>
+              )
             )}
             {/* Open Issues and Vulnerability Alerts */}
             {!repo.is_hidden && (repo.open_issues_count ?? 0) > 0 && (
