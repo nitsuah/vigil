@@ -149,7 +149,10 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
       });
 
       if (previewRes.ok) {
-        const { previews } = await previewRes.json();
+        const { previews, skipped } = await previewRes.json();
+        const skippedNote = skippedSummary(skipped);
+        if (skippedNote) setToastMessage(`Skipped ${skippedNote}`);
+        if (skippedNote && previews.length === 0) return;
         setPreviewFiles(previews);
         setPreviewRepoName(fullRepoName);
         setPreviewMode('batch');
@@ -173,11 +176,16 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
       const previewRes = await fetch('/api/preview-templates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ docTypes: [docType] }),
+        body: JSON.stringify({ docTypes: [docType], includeLicense: docType === 'license' }),
       });
 
       if (previewRes.ok) {
-        const { previews } = await previewRes.json();
+        const { previews, skipped } = await previewRes.json();
+        const skippedNote = skippedSummary(skipped);
+        if (skippedNote) {
+          setToastMessage(`Skipped ${skippedNote}`);
+          return;
+        }
         setPreviewFiles(previews);
         setPreviewRepoName(repoName);
         setPreviewMode('single');
@@ -202,11 +210,20 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
       const previewRes = await fetch('/api/preview-templates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ docTypes: [standardType], repoName: fullRepoName }),
+        body: JSON.stringify({
+          docTypes: [standardType],
+          repoName: fullRepoName,
+          includeLicense: standardType === 'license',
+        }),
       });
 
       if (previewRes.ok) {
-        const { previews } = await previewRes.json();
+        const { previews, skipped } = await previewRes.json();
+        const skippedNote = skippedSummary(skipped);
+        if (skippedNote) {
+          setToastMessage(`Skipped ${skippedNote}`);
+          return;
+        }
         if (previews && previews.length > 0) {
           setPreviewFiles(previews);
           setPreviewRepoName(fullRepoName);
@@ -265,7 +282,10 @@ Its stored health data, tasks and history are removed and cannot be recovered. T
       });
 
       if (previewRes.ok) {
-        const { previews } = await previewRes.json();
+        const { previews, skipped } = await previewRes.json();
+        const skippedNote = skippedSummary(skipped);
+        if (skippedNote) setToastMessage(`Skipped ${skippedNote}`);
+        if (skippedNote && previews.length === 0) return;
         setPreviewFiles(previews);
         setPreviewRepoName(fullRepoName);
         setPreviewMode('batch');

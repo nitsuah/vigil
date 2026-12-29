@@ -6,7 +6,7 @@ import logger from '@/lib/log';
 import { readTemplate } from '@/lib/template-store';
 import { denyIfNoRepoAccess } from '@/lib/repo-access-guard';
 import { Octokit } from '@octokit/rest';
-import { renderChangelog, repoHasTags } from '@/lib/generator-rules';
+import { docSkipReason, renderChangelog, repoHasTags } from '@/lib/generator-rules';
 
 export async function POST(
     request: NextRequest,
@@ -56,6 +56,7 @@ export async function POST(
         const filesFromModal = body.files as Array<{path: string; content: string; docType: string}> | undefined;
 
         let filesToAdd: { path: string; content: string }[];
+        const skipped: { practiceType: string; reason: string }[] = [];
 
         if (filesFromModal && filesFromModal.length > 0) {
             // Use edited content from modal
@@ -119,7 +120,13 @@ export async function POST(
 
             // Collect files to add by reading templates
             filesToAdd = [];
+            const onlyLicense = requestedStandards?.length === 1;
             for (const standard of fixableStandards) {
+                const reason = docSkipReason(standard.standard_type, { includeLicense: onlyLicense });
+                if (reason) {
+                    skipped.push({ practiceType: standard.standard_type, reason });
+                    continue;
+                }
                 let templateKey: string;
                 let targetPath: string;
 
@@ -176,7 +183,7 @@ export async function POST(
         }
 
         if (filesToAdd.length === 0) {
-            return NextResponse.json({ error: 'No templates found for missing standards' }, { status: 404 });
+            return NextResponse.json({ error: 'No templates found for missing standards', skipped }, { status: 404 });
         }
 
         // Create branch and PR with all files
@@ -193,6 +200,7 @@ export async function POST(
             branch: branchName, 
             prUrl,
             count: filesToAdd.length,
+            skipped,
             files: filesToAdd.map(f => f.path)
         });
     } catch (error: unknown) {

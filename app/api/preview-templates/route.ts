@@ -13,7 +13,7 @@ import {
   type RepoStack,
   type SkippedPractice,
 } from '@/lib/repo-stack';
-import { renderChangelog, repoHasTags } from '@/lib/generator-rules';
+import { addDeployBadge, deployWorkflow, docSkipReason, renderChangelog, repoHasTags } from '@/lib/generator-rules';
 
 // Practice types that represent best practices rather than documentation
 const PRACTICE_TYPES = [
@@ -29,28 +29,6 @@ const PRACTICE_TYPES = [
   'linting',
 ] as const;
 
-/**
- * Fallback content shown when deploy_badge is requested but the repository's README.md
- * cannot be fetched from GitHub (e.g., repo doesn't exist, network error, or no README).
- * Contains example badge snippets with placeholders that should be replaced with actual values.
- */
-const DEPLOY_BADGE_FALLBACK = `# Deployment Badge Preview
-
-⚠️ Could not fetch existing README.md
-
-This change adds a deployment status badge to README.md.
-
-Example badges:
-
-**Netlify:**
-[![Netlify Status](https://api.netlify.com/api/v1/badges/<SITE_ID>/deploy-status)](https://app.netlify.com/sites/<SITE_NAME>/deploys)
-
-**Vercel:**
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/import/project?template=<REPO_URL>)
-
-**GitHub Actions:**
-[![Deploy Status](https://github.com/<OWNER>/<REPO>/actions/workflows/deploy.yml/badge.svg)](https://github.com/<OWNER>/<REPO>/actions)`;
-
 export async function POST(request: NextRequest) {
   const startTime = Date.now();
   try {
@@ -59,7 +37,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { docTypes, repoName } = await request.json();
+    const { docTypes, repoName, includeLicense } = await request.json();
     console.log('[preview-templates] Request received:', docTypes?.length, 'types for', repoName);
     if (!docTypes || !Array.isArray(docTypes)) {
       return NextResponse.json({ error: 'docTypes array required' }, { status: 400 });
@@ -314,6 +292,12 @@ export async function POST(request: NextRequest) {
       }
       const isPython = repoContext.templateLanguage === 'python';
 
+      const docReason = docSkipReason(normalized, { includeLicense: includeLicense === true });
+      if (docReason) {
+        skipped.push({ practiceType: normalized, reason: docReason });
+        continue;
+      }
+
       // Skip templates that do not fit what the repo really contains
       const gateReason = repoContext.stack
         ? skipReasonForPractice(normalized, repoContext.stack, isPython ? 'python' : 'javascript')
@@ -405,103 +389,36 @@ export async function POST(request: NextRequest) {
       
       // Special case: deploy_badge needs to fetch existing README and insert badge
       if (!filename && (normalized === 'netlify_badge' || normalized === 'deploy_badge')) {
-        let content = '';
-        let originalContent = '';
-        
-        // Try to fetch existing README from GitHub
-        if (repoContext.owner && repoContext.repo && session?.accessToken) {
-          try {
-            const octokit = new Octokit({ auth: session.accessToken });
-            
-            const { data } = await octokit.repos.getContent({
-              owner: repoContext.owner,
-              repo: repoContext.repo,
-              path: 'README.md',
-            });
-            
-            if ('content' in data) {
-              const existingReadme = Buffer.from(data.content, 'base64').toString('utf-8');
-              originalContent = existingReadme; // Store original for diff
-              
-              // Insert deployment badge after title (first # line)
-              // Skip any blank lines immediately after the heading
-              const lines = existingReadme.split('\n');
-              let insertIndex = 0;
-              let foundHeading = false;
-              
-              // Find first # heading
-              for (let i = 0; i < lines.length; i++) {
-                if (lines[i].trim().startsWith('#')) {
-                  insertIndex = i + 1;
-                  foundHeading = true;
-                  
-                  // Skip blank lines and TL;DR lines after heading
-                  while (insertIndex < lines.length && 
-                         (lines[insertIndex].trim() === '' || 
-                          lines[insertIndex].trim().startsWith('**TL;DR'))) {
-                    insertIndex++;
-                  }
-                  
-                  break;
-                }
-              }
-              
-              // If no heading found, insert after first non-empty line
-              if (!foundHeading) {
-                for (let i = 0; i < lines.length; i++) {
-                  if (lines[i].trim() !== '') {
-                    insertIndex = i + 1;
-                    break;
-                  }
-                }
-              }
-              
-              // Use detected workflow from repo context
-              let workflowFile = 'deploy.yml'; // default fallback
-              if (repoContext.hasWorkflows && repoContext.workflowFiles.length > 0) {
-                // Priority order for deployment workflows
-                const deployWorkflows = ['deploy.yml', 'deploy.yaml', 'cd.yml', 'cd.yaml', 'production.yml', 'production.yaml', 'main.yml', 'main.yaml'];
-                const foundWorkflow = repoContext.workflowFiles.find((filename) =>
-                  deployWorkflows.includes(filename.toLowerCase())
-                );
-                if (foundWorkflow) {
-                  workflowFile = foundWorkflow;
-                }
-              }
-              
-              // Insert badge section with actual repo owner/name and detected workflow
-              const badgeSection = [
-                '',
-                '<!-- Deployment Status -->',
-                `[![Deploy Status](https://github.com/${repoContext.owner}/${repoContext.repo}/actions/workflows/${workflowFile}/badge.svg)](https://github.com/${repoContext.owner}/${repoContext.repo}/actions)`,
-                ''
-              ];
-              
-              lines.splice(insertIndex, 0, ...badgeSection);
-              content = lines.join('\n');
-            }
-          } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : String(error);
-            console.error(
-              '[deploy_badge] Failed to fetch README for',
-              repoName,
-              ':',
-              errorMessage,
-              error
-            );
-            // Content will remain empty and fall through to fallback
-          }
+        const workflow = deployWorkflow(repoContext.workflowFiles);
+        if (!workflow || !session?.accessToken) {
+          skipped.push({ practiceType: normalized, reason: 'no deploy workflow in .github/workflows to point a badge at' });
+          continue;
         }
-        
-        // Fallback if we couldn't fetch README
-        if (!content) {
-          content = DEPLOY_BADGE_FALLBACK;
+        let readme: string | null = null;
+        try {
+          const octokit = new Octokit({ auth: session.accessToken });
+          const { data } = await octokit.repos.getContent({
+            owner: repoContext.owner,
+            repo: repoContext.repo,
+            path: 'README.md',
+          });
+          if ('content' in data) readme = Buffer.from(data.content, 'base64').toString('utf-8');
+        } catch (error) {
+          console.error('[deploy_badge] Failed to fetch README:', error);
         }
-        
+        const content = readme === null ? null : addDeployBadge(readme, repoContext.owner, repoContext.repo, workflow);
+        if (readme === null || content === null) {
+          skipped.push({
+            practiceType: normalized,
+            reason: readme === null ? 'README.md could not be read' : 'README.md already has this badge',
+          });
+          continue;
+        }
+
         previews.push({
           path: 'README.md',
           content,
-          originalContent: originalContent || undefined,
+          originalContent: readme,
           docType: 'README badge',
           type: 'practice',
           practiceType: normalized,
