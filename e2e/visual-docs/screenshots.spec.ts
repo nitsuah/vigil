@@ -10,15 +10,32 @@
  * docs/VISUAL_DOCS.md under "Feature ids".
  */
 import { test, expect, type Page } from '@playwright/test';
-import { NOW, prepare, signedInContext } from '../fixtures/demo-portfolio';
+import { NOW, REPOS, prepare, signedInContext } from '../fixtures/demo-portfolio';
 
 const OUT = 'docs/screenshots';
 
 test.use({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' });
 
+/** Repos whose details request has finished, for the current test's page. */
+const loadedDetails = new Set<string>();
+
 test.beforeEach(async ({ page }) => {
+  loadedDetails.clear();
+  page.on('requestfinished', (request) => {
+    const match = /\/api\/repo-details\/([^/?]+)$/.exec(new URL(request.url()).pathname);
+    if (match) loadedDetails.add(match[1]);
+  });
   await prepare(page);
 });
+
+/**
+ * The dashboard starts its row details fetches on staggered timers, so "no
+ * loading dots" is also true before a row has started. Wait for every repo's
+ * response first.
+ */
+async function waitForRowDetails() {
+  await expect.poll(() => loadedDetails.size, { timeout: 30_000 }).toBe(REPOS.length);
+}
 
 /**
  * Rows fetch their doc status after the table renders. Capturing while some
@@ -34,6 +51,7 @@ test('dashboard', async ({ page }) => {
   await page.goto('/');
   // Scoped to the desktop table: the hidden mobile cards render the same names.
   await expect(page.locator('table tbody')).toContainText('agent-board', { timeout: 30_000 });
+  await waitForRowDetails();
   await shoot(page, 'dashboard');
 });
 
@@ -45,6 +63,7 @@ test('repo details', async ({ page }) => {
   await row.locator('td').nth(1).click();
   await expect(page.getByRole('heading', { name: 'Repository Stats' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('heading', { name: 'Repository Stats' }).scrollIntoViewIfNeeded();
+  await waitForRowDetails();
   await shoot(page, 'repo-details');
 });
 
@@ -78,6 +97,7 @@ test('per-repo chat', async ({ page }) => {
   }, JSON.stringify(thread));
   await page.goto('/');
   await expect(page.locator('table tbody')).toContainText('agent-board', { timeout: 30_000 });
+  await waitForRowDetails();
   await page.locator('table tbody').getByRole('button', { name: 'Chat about vigil' }).click();
   await expect(page.getByRole('dialog')).toContainText('Refresh METRICS.md');
   await shoot(page, 'per-repo-conversational-interface');
@@ -87,5 +107,6 @@ test('mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.getByText('Drone services marketplace').first()).toBeVisible({ timeout: 30_000 });
+  await waitForRowDetails();
   await shoot(page, 'responsive-design');
 });
