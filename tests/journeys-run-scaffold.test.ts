@@ -10,13 +10,13 @@ const push = vi.fn();
 
 vi.mock('@/auth', () => ({ auth: vi.fn().mockResolvedValue({ user: {}, accessToken: 't' }) }));
 vi.mock('@/lib/githubClient', () => ({ createOctokitClient: () => octokit }));
-vi.mock('@/lib/repo-access-guard', () => ({ resolveReadableRepo: vi.fn().mockResolvedValue({ fullName: 'o/app' }) }));
+vi.mock('@/lib/db', () => ({ ensureSchema: vi.fn(), getNeonClient: () => vi.fn().mockResolvedValue([{ id: '1' }]) }));
 vi.mock('@/lib/repo-access', () => ({ checkPushAccess: (...a: unknown[]) => push(...a) }));
 
 import { POST } from '@/app/api/repos/[name]/journeys/trigger/route';
 import { createJourneyLabels, journeysFiles } from '@/lib/journeys-scaffold';
 
-const trigger = () => POST(new NextRequest('http://x', { method: 'POST' }), { params: Promise.resolve({ name: 'app' }) });
+const trigger = (fullName = 'o/app') => POST(new NextRequest('http://x', { method: 'POST', body: JSON.stringify({ fullName }) }), { params: Promise.resolve({ name: 'app' }) });
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -29,6 +29,20 @@ describe('POST journeys/trigger', () => {
     it('dispatches the journeys workflow on the default branch', async () => {
         expect((await trigger()).status).toBe(200);
         expect(octokit.actions.createWorkflowDispatch).toHaveBeenCalledWith({ owner: 'o', repo: 'app', workflow_id: 7, ref: 'main' });
+    });
+
+    it('dispatches the named owner, not another repo with the same short name', async () => {
+        await trigger('z/app');
+        expect(octokit.actions.createWorkflowDispatch).toHaveBeenCalledWith(expect.objectContaining({ owner: 'z' }));
+        expect((await trigger('z/other')).status).toBe(400);
+    });
+
+    it('prefers journeys.yml over another journeys workflow', async () => {
+        octokit.actions.listRepoWorkflows.mockResolvedValue({
+            data: { workflows: [{ id: 1, path: '.github/workflows/journeys-pr.yml' }, { id: 7, path: '.github/workflows/journeys.yml' }] },
+        });
+        await trigger();
+        expect(octokit.actions.createWorkflowDispatch).toHaveBeenCalledWith(expect.objectContaining({ workflow_id: 7 }));
     });
 
     it('refuses a caller without write access', async () => {
@@ -63,6 +77,13 @@ describe('journeys scaffold', () => {
         expect(files.map((f) => f.path)).not.toEqual(expect.arrayContaining(['.github/workflows/journeys.yml']));
         expect(files.map((f) => f.path)).not.toContain('package.json');
         expect(files.map((f) => f.path)).not.toContain('.gitignore');
+    });
+
+    it('adds no second workflow beside one with another name', async () => {
+        const repo = { 'package.json': '{}' };
+        const files = (await journeysFiles(new Set(['package.json', '.github/workflows/nightly-journeys.yml']), read(repo)))!;
+        expect(files.map((f) => f.path)).not.toContain('.github/workflows/journeys.yml');
+        expect(files.map((f) => f.path)).toContain('tests/journeys/journey.js');
     });
 
     it('needs a package.json', async () => {

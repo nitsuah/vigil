@@ -8,6 +8,8 @@ import { JourneysStatusBadge } from './JourneysStatusBadge';
 interface JourneysSectionProps {
     repoName?: string;
     repoUrl?: string;
+    /** owner/name; needed to start a run. */
+    fullName?: string;
     /** Journeys practice state from best practices; the section hides when missing. */
     practiceStatus?: string;
     isAuthenticated?: boolean;
@@ -39,7 +41,7 @@ function IssueCount({ count, capped, href }: { count: number; capped: boolean; h
         : <>{text}</>;
 }
 
-export function JourneysSection({ repoName, repoUrl, practiceStatus, isAuthenticated }: JourneysSectionProps) {
+export function JourneysSection({ repoName, repoUrl, fullName, practiceStatus, isAuthenticated }: JourneysSectionProps) {
     // Results are tagged with the repo they belong to, so a new repoName shows
     // loading instead of the previous repo's numbers.
     const [loaded, setLoaded] = useState<{ repo?: string; state: LoadState }>({ state: { kind: 'loading' } });
@@ -50,13 +52,17 @@ export function JourneysSection({ repoName, repoUrl, practiceStatus, isAuthentic
     const runState = run.repo === repoName ? run : { busy: false, message: '' };
 
     const runNow = async () => {
-        if (!repoName || !window.confirm(`Run journeys for ${repoName} now? This uses GitHub Actions minutes and may file issues.`)) return;
+        if (!repoName || !fullName || !window.confirm(`Run journeys for ${fullName} now? This uses GitHub Actions minutes and may file issues.`)) return;
         setRun({ repo: repoName, busy: true, message: '' });
         let message = 'Could not start the run.';
         try {
-            const res = await fetch(`/api/repos/${encodeURIComponent(repoName)}/journeys/trigger`, { method: 'POST' });
+            const res = await fetch(`/api/repos/${encodeURIComponent(repoName)}/journeys/trigger`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fullName }),
+            });
             message = res.ok
-                ? 'Run started. Results appear here when it finishes.'
+                ? 'Run started. Reload the page after it finishes to see the results.'
                 : ((await res.json()) as { error?: string }).error ?? message;
         } catch {
             // keep the default message
@@ -130,7 +136,7 @@ export function JourneysSection({ repoName, repoUrl, practiceStatus, isAuthentic
                             </Row>
                         </>
                     ))}
-                {hasNightly && isAuthenticated && (
+                {hasNightly && isAuthenticated && fullName && (
                     <div className="flex items-center gap-2 pt-1">
                         <button
                             type="button"

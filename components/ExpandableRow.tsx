@@ -301,6 +301,7 @@ function ExpandableRowContent({
             <JourneysSection
               repoName={repoName}
               repoUrl={repoUrl}
+              fullName={githubFullNameFromUrl(repoUrl)}
               isAuthenticated={isAuthenticated}
               practiceStatus={bestPractices.find((p) => p.practice_type === 'journeys')?.status}
             />

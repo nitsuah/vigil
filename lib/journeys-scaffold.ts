@@ -30,7 +30,10 @@ export async function journeysFiles(
     if (!packageJson) return null;
 
     const files: { path: string; content: string }[] = [];
+    // A second nightly under another name would run the journeys twice.
+    const hasWorkflow = [...existing].some((p) => /^\.github\/workflows\/[^/]*journeys[^/]*\.ya?ml$/i.test(p));
     for (const [path, template] of FILES) {
+        if (hasWorkflow && path.startsWith('.github/workflows/')) continue;
         if (!existing.has(path)) files.push({ path, content: await readTemplate(template) });
     }
     // Without this, require() in the .js journeys fails in an ES module package.
