@@ -1,0 +1,39 @@
+name: Uptime
+
+# Watches the live site for Cloudflare 1102 ("Worker exceeded resource limits")
+# and other server errors (#576). A killed Worker cannot log itself, so this
+# checks from outside. GitHub notifies the owner when a scheduled run fails.
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE_URL: https://vigil.nitsuah.io
+    steps:
+      - name: Request the routes that have failed before
+        run: |
+          body=$(mktemp)
+          failed=0
+          for path in / /pmo /test-health; do
+            status=$(curl -sS --max-time 30 -o "$body" -w '%{http_code}' "$SITE_URL$path" || true)
+            ray=""
+            if grep -qiE 'error code: ?1102|exceeded resource limits' "$body"; then ray=" (Cloudflare 1102)"; fi
+            echo "$path -> ${status:-000}$ray"
+            if [ "${status:-000}" = "000" ] || [ "$status" -ge 500 ] || [ -n "$ray" ]; then
+              echo "::error::$path returned ${status:-000}$ray at $(date -u +%FT%TZ)"
+              failed=1
+            fi
+          done
+          exit $failed
