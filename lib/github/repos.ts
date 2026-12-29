@@ -228,7 +228,8 @@ export async function getZombieBranches(
   octokit: Octokit,
   owner: string,
   repo: string,
-  staleAfterDays = 30
+  staleAfterDays = 30,
+  throwOnError = false
 ): Promise<ZombieBranch[]> {
   try {
     const nodes: Array<{ name: string; target: { committedDate: string | null } | null }> = [];
@@ -279,6 +280,7 @@ export async function getZombieBranches(
     // callers filter that out since it's the active trunk).
     return branches.filter((b) => b.daysInactive !== null && b.daysInactive >= staleAfterDays);
   } catch (error) {
+    if (throwOnError) throw error;
     logger.warn(`[GitHub] Failed to fetch zombie branches for ${owner}/${repo}:`, error);
     return [];
   }
