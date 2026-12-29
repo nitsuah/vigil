@@ -23,6 +23,8 @@ import { byokPromptKey } from '@/lib/byok-prompt-key';
 import { ProgressToast, type SyncPhase } from '@/components/ProgressToast';
 import { driveSync, rememberSyncSession, recallSyncSession } from '@/lib/sync-driver';
 import type { Repo } from '@/types/repo';
+import { BranchBulkDeleteModal } from '@/components/dashboard/BranchBulkDeleteModal';
+import { HiddenRepoCleanup } from '@/components/dashboard/HiddenRepoCleanup';
 import type { RepoTier } from '@/lib/repo-tier';
 
 export default function Dashboard() {
@@ -61,6 +63,7 @@ export default function Dashboard() {
   const [resumeTour, setResumeTour] = useState(false);
   const [chatRepoName, setChatRepoName] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [branchRepo, setBranchRepo] = useState<Repo | null>(null);
 
   // One chat thread ("friend") per repo, persisted across sessions.
   const { getThread, sendMessage, clearThread, dismissProposal, sendingRepo, error: chatError } = useRepoChat(
@@ -395,6 +398,16 @@ export default function Dashboard() {
       />
       <div className="px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8 space-y-4 md:space-y-6">
         {!session && <VisitorIntro onStartTour={(resume) => { setResumeTour(resume); setShowTour(true); }} />}
+        {session && showHidden && (
+          <HiddenRepoCleanup
+            repos={repos}
+            onCleaned={(removed, summary) => {
+              removed.forEach((r) => invalidateRepoDetails(r.name));
+              setToastMessage(summary);
+              void refetch();
+            }}
+          />
+        )}
         {filteredRepos.length === 0 ? (
           <EmptyRepoState
             hasRepos={repos.length > 0}
@@ -430,6 +443,7 @@ export default function Dashboard() {
                   onUnhide={() => handleRestoreRepo(repo.name)}
                   onDelete={() => handleDeleteAndForget(repo)}
                   onOpenChat={session ? () => setChatRepoName(repo.name) : undefined}
+                  onToggleZombieBranches={session ? () => setBranchRepo(repo) : undefined}
                   onTierChange={(tier) => handleTierChange(repo.id, tier)}
                 />
               ))}
@@ -441,7 +455,12 @@ export default function Dashboard() {
                 <DashboardTableHead
                   sortField={sortField}
                   sortDirection={sortDirection}
-                  onSort={handleSort}
+                  onSort={handleSort}
+
+
+
+
+
                 />
                 <tbody className="divide-y divide-slate-800">
                   {filteredRepos.map((repo) => (
@@ -472,6 +491,7 @@ export default function Dashboard() {
                       onUnhide={() => handleRestoreRepo(repo.name)}
                       onDelete={() => handleDeleteAndForget(repo)}
                       onOpenChat={session ? () => setChatRepoName(repo.name) : undefined}
+                      onToggleZombieBranches={session ? () => setBranchRepo(repo) : undefined}
                       onTierChange={(tier) => handleTierChange(repo.id, tier)}
                     />
                   ))}
@@ -481,6 +501,13 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+      {branchRepo && (
+        <BranchBulkDeleteModal
+          repo={branchRepo}
+          onClose={() => setBranchRepo(null)}
+          onDeleted={() => void refetch()}
+        />
+      )}
       <RepoChatPanel
         isOpen={chatRepoName !== null}
         repoName={chatRepoName}

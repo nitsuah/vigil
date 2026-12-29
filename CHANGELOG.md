@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Refactor: `useRepoActions` is now a thin hook over `hooks/repo-actions/` modules (repo management, template fixes, sync); same return value.
+- Feature: delete stale branches from the dashboard (badge, checklist, confirmation; default, protected and open-PR branches excluded) and clean up hidden repos in one step. (#766, #773, #780)
 - Fix: Fix All no longer writes placeholder FEATURES/METRICS files, deploy badges for workflows that do not exist (or `YOUR_SITE_ID` Netlify badges), or a LICENSE nobody asked for; skipped items are listed with the reason. (#668)
 - Fix: README screenshots wait for every row's details before capture, so the Docs column is never caught half loaded.
 

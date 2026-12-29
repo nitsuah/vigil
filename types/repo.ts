@@ -126,6 +126,7 @@ export interface Repo {
   bus_factor?: number;
   avg_pr_merge_time_hours?: number;
   is_hidden?: boolean;
+  is_archived?: boolean;
   has_security_policy?: SecurityStatus;
   has_security_advisories?: SecurityStatus;
   private_vuln_reporting_enabled?: SecurityStatus;
@@ -149,4 +150,23 @@ export interface RepoDetails {
   securityConfig?: SecurityConfig;
   /** Signed-out view: protections and alert counts were left out of the response. */
   postureHidden?: boolean;
+}
+
+/** Most branches one bulk-delete request may name (keeps within the subrequest budget). */
+export const MAX_BRANCH_DELETIONS = 12;
+
+export interface StaleBranch {
+  name: string;
+  lastCommitDate: string | null;
+  daysInactive: number | null;
+  /** Why Vigil will not delete this branch, or null if it may. */
+  blocked: string | null;
+}
+
+export interface BranchDeletion {
+  name: string;
+  deleted: boolean;
+  /** Tip commit of a deleted branch, so it can be restored. */
+  sha?: string;
+  error?: string;
 }
