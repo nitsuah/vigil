@@ -198,11 +198,15 @@ Vigil includes default repositories that are always synced and displayed:
 
 These ensure the dashboard always has content, even for non-authenticated visitors. Configure in `lib/default-repos.ts`.
 
+## 🧹 Branch and Repo Cleanup
+
+- **Zombie-Branch Bulk Delete**: Branches with no commits in 30+ days are flagged on each repo; signed in with push access, click the badge to tick branches and delete them on GitHub after a confirmation. The default branch is never offered, and protected branches and those in open pull requests are locked
+- **Hidden-Repo Cleanup**: With hidden repos shown, remove them all from Vigil's database in one confirmed step; GitHub is not touched
+
 ## 🆕 Planned & Upcoming Features
 
 - **AI-Assisted Roadmap Management**: Auto-suggest roadmap items from repo health signals; auto-update progress from linked PR/issue state (2027 Q1)
 - **3D Cross-Repo Dependency Graph**: Upgrade the shipped 2D SVG dependency graph to an interactive 3D visualization with click-to-detail (2027 Q1)
-- **Zombie-Branch Detection**: Flag stale long-lived branches with a bulk-cleanup dialog (2027 Q1)
 - **Autonomous Plan Execution**: Agents read ROADMAP.md and TASKS.md, open PRs, and close items end to end (2027 Q1)
 - **Portfolio Intelligence Dashboard**: Cross-repo health roll-up, trend lines, and strategic signal view (2027 Q1)
 - **Mobile-Responsive PWA**: Lightweight PWA packaging (2027 Q1) — responsive mobile card layout already shipped (PR #180)
@@ -215,7 +219,7 @@ These ensure the dashboard always has content, even for non-authenticated visito
 - **AI Feature Suggestions**: Repo-context-aware feature ideation with optional user prompt (shipped PR #132)
 - **AI Summaries**: Context-aware, market-trend-driven repository summaries
 - **Security Signal Integration**: Dependabot and secret-scanning signals weighted in health score
-- **Real-Time Analytics**: Velocity scoring and health-score trending shipped (`repo_snapshots` + trend endpoint + sparkline); technical-debt trending and zombie-branch detection still planned
+- **Real-Time Analytics**: Velocity scoring and health-score trending shipped (`repo_snapshots` + trend endpoint + sparkline); technical-debt trending still planned
 
 ## 📈 Market-Relevant Improvements
 
