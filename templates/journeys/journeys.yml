@@ -1,0 +1,50 @@
+name: Journeys
+
+# Nightly "AI user" journeys (tests/journeys). Failures become deduplicated
+# `bot:journey` issues with no AI involved. Contract:
+# https://github.com/nitsuah/.github/blob/main/journeys/STANDARD.md
+
+on:
+  schedule:
+    - cron: '37 7 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/journeys/**'
+      - 'playwright.journeys.config.ts'
+      - '.github/workflows/journeys.yml'
+      - 'package-lock.json' # a @playwright/test bump must also bump the image below
+
+permissions: {}
+
+concurrency:
+  group: journeys-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Pull requests run repo code and only print a summary, so they get a
+  # read-only token.
+  journeys-pr:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      issues: read
+    uses: nitsuah/.github/.github/workflows/journeys.yml@726c4d62ed58d3c98737cebf569395a0fbb19176
+    with:
+      kit-ref: 726c4d62ed58d3c98737cebf569395a0fbb19176 # same commit as the workflow ref above; bump both together
+      # Keep in step with @playwright/test in package.json.
+      image: mcr.microsoft.com/playwright:v1.66.1-jammy
+      command: npm run test:journeys
+
+  # Nightly and manual runs file and close bot:journey issues and update the
+  # bot/journeys branch.
+  journeys:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write # bot/journeys branch only
+      issues: write
+    uses: nitsuah/.github/.github/workflows/journeys.yml@726c4d62ed58d3c98737cebf569395a0fbb19176
+    with:
+      kit-ref: 726c4d62ed58d3c98737cebf569395a0fbb19176
+      image: mcr.microsoft.com/playwright:v1.66.1-jammy
+      command: npm run test:journeys

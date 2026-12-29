@@ -53,8 +53,8 @@ Two portfolio initiatives moved here from stash: (1) CI-generated diagrams and P
   - Priority: P1
   - Context:
     - [x] Done 2026-11-23: read `bot/journeys` `metrics/<month>.jsonl` (last run, flaky count, `@feature` coverage) and the open `bot:journey` / `bot:review` counts. Shown on repo details, with a PMO rollup that flags red nightlies (`lib/journeys-metrics.ts`).
-    - An owner-only "Run journeys now" (`workflow_dispatch`).
-    - An "Enable nightly journeys" scaffold PR: caller workflow, config, `journey.js`, `test:journeys`, `.gitignore`. Vigil creates the labels through the API.
+    - [x] Done 2026-12-29: "Run journeys now" (`workflow_dispatch`, write access required).
+    - [x] Done 2026-12-29: "Enable nightly journeys" scaffold PR (Fix on the Journeys practice); vigil creates the labels.
     - Agent-queued `review`, `adopt|add`, `fix` runs with the SKILL.md mode as the prompt.
   - Acceptance Criteria: a repo with no journeys can be scaffolded from vigil. Then promote `journeys` out of `INFORMATIONAL_PRACTICES`.
 - [ ] Showcase audit: features no journey covers, plus "features linked" on the dashboard.

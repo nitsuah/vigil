@@ -46,6 +46,23 @@ export function JourneysSection({ repoName, repoUrl, practiceStatus, isAuthentic
     const state: LoadState = loaded.repo === repoName ? loaded.state : { kind: 'loading' };
     const [attempt, setAttempt] = useState(0);
     const hasNightly = practiceStatus === 'healthy';
+    const [run, setRun] = useState<{ repo?: string; busy: boolean; message: string }>({ busy: false, message: '' });
+    const runState = run.repo === repoName ? run : { busy: false, message: '' };
+
+    const runNow = async () => {
+        if (!repoName || !window.confirm(`Run journeys for ${repoName} now? This uses GitHub Actions minutes and may file issues.`)) return;
+        setRun({ repo: repoName, busy: true, message: '' });
+        let message = 'Could not start the run.';
+        try {
+            const res = await fetch(`/api/repos/${encodeURIComponent(repoName)}/journeys/trigger`, { method: 'POST' });
+            message = res.ok
+                ? 'Run started. Results appear here when it finishes.'
+                : ((await res.json()) as { error?: string }).error ?? message;
+        } catch {
+            // keep the default message
+        }
+        setRun({ repo: repoName, busy: false, message });
+    };
 
     useEffect(() => {
         if (!hasNightly || !repoName || !isAuthenticated) return;
@@ -113,6 +130,19 @@ export function JourneysSection({ repoName, repoUrl, practiceStatus, isAuthentic
                             </Row>
                         </>
                     ))}
+                {hasNightly && isAuthenticated && (
+                    <div className="flex items-center gap-2 pt-1">
+                        <button
+                            type="button"
+                            onClick={() => void runNow()}
+                            disabled={runState.busy}
+                            className="px-2 py-1 rounded border border-indigo-500/40 text-xs text-indigo-200 hover:bg-indigo-500/10 disabled:opacity-50"
+                        >
+                            {runState.busy ? 'Starting…' : 'Run journeys now'}
+                        </button>
+                        {runState.message && <span className="text-xs text-slate-400" role="status">{runState.message}</span>}
+                    </div>
+                )}
                 {hasNightly && state.kind === 'ready' && (
                     <>
                         <Row label="Open bot:journey issues"><IssueCount count={state.health.openJourneyIssues} capped={state.health.journeyIssuesCapped} href={issuesHref(repoUrl, 'bot:journey')} /></Row>
