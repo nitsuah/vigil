@@ -9,6 +9,7 @@
 
 - Chore: Dependabot skips TypeScript major bumps until `typescript-eslint` and `eslint-config-next` accept 7.x.
 - Chore: clear Semgrep SAST findings: pin workflow actions to commit SHAs, add a Dependabot cooldown, pass console format values as arguments, read fix-route templates through `readTemplate`, pass an explicit GCM auth tag length, and build the promo page URL with `pathToFileURL`.
+- Refactor: `useRepoActions` is now a thin hook over `hooks/repo-actions/` modules (repo management, template fixes, sync); same return value.
 - Refactor: extract EmptyRepoState and DashboardTableHead from app/HomeDashboard.tsx. (#688)
 - Refactor: extract the logo and title cluster from components/Header.tsx into components/header/HeaderBrand.tsx. (#687)
 - Refactor: extract DocStatusDisplay from components/dashboard/RepoTableRow.tsx into repo-row/DocStatusDisplay.tsx. (#683)
