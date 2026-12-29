@@ -7,7 +7,7 @@ const { authMock, accessMock, rows, db, octokit, zombieMock } = vi.hoisted(() =>
         strings.join('').includes('SELECT') ? rows.current : []);
     const octokit = {
         repos: { get: vi.fn(), listBranches: {} },
-        pulls: { list: {} },
+        pulls: { list: vi.fn() },
         git: { getRef: vi.fn(), deleteRef: vi.fn() },
         paginate: vi.fn(),
     };
@@ -66,6 +66,17 @@ describe('/api/repos/[name]/branches', () => {
         expect(updates()).toHaveLength(1);
     });
 
+    it('keeps a fork branch that has an open pull request upstream', async () => {
+        octokit.repos.get.mockResolvedValue({
+            data: { default_branch: 'main', parent: { name: 'app', owner: { login: 'up' } } },
+        });
+        octokit.pulls.list.mockResolvedValue({ data: [{}] });
+        const { deleted } = await (await del({ fullName: 'o/app', branches: ['old-a'] })).json();
+        expect(deleted).toBe(0);
+        expect(octokit.pulls.list).toHaveBeenCalledWith(expect.objectContaining({ owner: 'up', head: 'o:old-a' }));
+        expect(octokit.git.deleteRef).not.toHaveBeenCalled();
+    });
+
     it('reports a branch GitHub refuses to delete and leaves the counts alone', async () => {
         octokit.git.deleteRef.mockRejectedValue(new Error('Reference cannot be deleted'));
         const { results, deleted } = await (await del({ fullName: 'o/app', branches: ['old-a'] })).json();
@@ -91,7 +102,7 @@ describe('/api/repos/[name]/branches', () => {
         expect(octokit.git.deleteRef).not.toHaveBeenCalled();
     });
 
-    it.each([[[]], ['old-a'], [[1]], [Array.from({ length: 21 }, (_, i) => `b${i}`)]])(
+    it.each([[[]], ['old-a'], [[1]], [Array.from({ length: 13 }, (_, i) => `b${i}`)]])(
         'rejects the branch list %j',
         async (branches) => {
             expect((await del({ fullName: 'o/app', branches })).status).toBe(400);

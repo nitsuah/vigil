@@ -37,6 +37,10 @@ export async function deleteStaleBranches(
     names: string[]
 ): Promise<BranchDeletion[]> {
     const current = new Map((await listStaleBranches(octokit, owner, repo)).map((b) => [b.name, b]));
+    // A fork's branch can be the head of a pull request in its parent, which
+    // the fork's own pull list does not show.
+    const { data: info } = await octokit.repos.get({ owner, repo });
+    const parent = info.parent;
     const results: BranchDeletion[] = [];
     for (const name of names) {
         const branch = current.get(name);
@@ -45,6 +49,19 @@ export async function deleteStaleBranches(
             continue;
         }
         try {
+            if (parent) {
+                const upstream = await octokit.pulls.list({
+                    owner: parent.owner.login,
+                    repo: parent.name,
+                    head: `${owner}:${name}`,
+                    state: 'open',
+                    per_page: 1,
+                });
+                if (upstream.data.length > 0) {
+                    results.push({ name, deleted: false, error: 'has an open pull request in the parent repository' });
+                    continue;
+                }
+            }
             const ref = `heads/${name}`;
             const { data } = await octokit.git.getRef({ owner, repo, ref });
             await octokit.git.deleteRef({ owner, repo, ref });

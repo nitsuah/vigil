@@ -153,7 +153,7 @@ export interface RepoDetails {
 }
 
 /** Most branches one bulk-delete request may name (keeps within the subrequest budget). */
-export const MAX_BRANCH_DELETIONS = 20;
+export const MAX_BRANCH_DELETIONS = 12;
 
 export interface StaleBranch {
   name: string;
