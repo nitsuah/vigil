@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Feature: click a repo on the PMO relationship map to see its details, what it uses and what uses it; nodes have depth shading and work from the keyboard. (#782, #783)
 - Fix: README screenshots wait for every row's details before capture, so the Docs column is never caught half loaded.
 
 - Chore: Dependabot skips TypeScript major bumps until `typescript-eslint` and `eslint-config-next` accept 7.x.

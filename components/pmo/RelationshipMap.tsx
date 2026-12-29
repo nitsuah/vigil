@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, Network, Plus, RefreshCw, X } from 'lucide-react';
 import type { PmoRepoSummary } from '@/app/api/pmo/overview/route';
 import type { Relationship, RelationshipKind } from '@/lib/relationships';
+import { RelationshipDetail } from './RelationshipDetail';
 
 const KIND_COLOR: Record<RelationshipKind, string> = {
     depends_on:  '#60a5fa', // blue-400
@@ -35,8 +36,20 @@ function Graph({ edges, tracked, focus, onFocus }: {
     })), [names]);
 
     return (
-        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full max-w-[360px] mx-auto" role="img" aria-label="Cross-repo relationship graph">
+        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full max-w-[360px] mx-auto" role="group" aria-label="Cross-repo relationship graph">
             <defs>
+                {/* Lit from the top left, with a shadow below: depth without a 3D engine. */}
+                <radialGradient id="node-face" cx="35%" cy="30%" r="75%">
+                    <stop offset="0%" stopColor="#475569" />
+                    <stop offset="100%" stopColor="#0f172a" />
+                </radialGradient>
+                <radialGradient id="node-face-on" cx="35%" cy="30%" r="75%">
+                    <stop offset="0%" stopColor="#a5b4fc" />
+                    <stop offset="100%" stopColor="#312e81" />
+                </radialGradient>
+                <filter id="node-shadow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feDropShadow dx="2" dy="4" stdDeviation="3" floodColor="#000" floodOpacity="0.6" />
+                </filter>
                 {Object.entries(KIND_COLOR).map(([k, c]) => (
                     <marker key={k} id={`arrow-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                         <path d="M0,0 L10,5 L0,10 z" fill={c} />
@@ -68,10 +81,25 @@ function Graph({ edges, tracked, focus, onFocus }: {
                 const p = pos.get(n)!;
                 const on = focus === n;
                 return (
-                    <g key={n} onClick={() => onFocus(on ? null : n)} className="cursor-pointer">
+                    <g
+                        key={n}
+                        onClick={() => onFocus(on ? null : n)}
+                        onKeyDown={(e) => {
+                            if (e.key !== 'Enter' && e.key !== ' ') return;
+                            e.preventDefault();
+                            onFocus(on ? null : n);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={on}
+                        aria-label={`Show details for ${n}`}
+                        className="cursor-pointer"
+                    >
                         <circle
                             cx={p.x} cy={p.y} r={NODE_R}
-                            className={on ? 'fill-indigo-500/30 stroke-indigo-300' : 'fill-slate-900 stroke-slate-500'}
+                            fill={on ? 'url(#node-face-on)' : 'url(#node-face)'}
+                            filter="url(#node-shadow)"
+                            className={on ? 'stroke-indigo-300' : 'stroke-slate-500'}
                             strokeWidth={1.5}
                             strokeDasharray={tracked.has(n) ? undefined : '3 2'}
                         />
@@ -332,6 +360,14 @@ export function RelationshipMap({ repos }: { repos: PmoRepoSummary[] }): React.J
                 <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,360px)_1fr] gap-3 items-start">
                     <div className="rounded-xl border border-white/8 bg-slate-900/60 p-2">
                         <Graph edges={all} tracked={tracked} focus={focus} onFocus={setFocus} />
+                        {focus && (
+                            <RelationshipDetail
+                                name={focus}
+                                repo={repos.find((r) => r.full_name.toLowerCase() === focus.toLowerCase())}
+                                edges={visible}
+                                onClose={() => setFocus(null)}
+                            />
+                        )}
                         <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 pb-1 text-[10px] text-slate-400">
                             {Object.entries(KIND_COLOR).map(([k, c]) => (
                                 <span key={k} className="flex items-center gap-1">
