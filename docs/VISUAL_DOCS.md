@@ -37,7 +37,7 @@ The check detects:
 Two related checks:
 
 - **`actions_pr_permission`**: scored only when a visual-docs workflow exists. When it's off, the handoff is `gh api -X PUT repos/<o>/<r>/actions/permissions/workflow -F can_approve_pull_request_reviews=true`.
-- **`journeys`**: informational.
+- **`journeys`**: scored. A repo with no journeys and no root `package.json` shows it as informational.
 
 All three appear per repo as `visual_setup` in `/api/context`.
 
@@ -101,13 +101,13 @@ Rename a file and the README follows on the next run. Override the locations wit
 
 ### Feature ids
 
-| Shot file | Spec test | Feature ids (promo/spots.json) |
-|-----------|-----------|--------------------------------|
-| `dashboard.png` | Dashboard | health-scoring, ci-cd-status, smart-repo-type-detection, modern-dashboard |
-| `repo-details.png` | Repo details | code-coverage-visualization, lines-of-code-loc, contributor-analytics, task-management, roadmap-visualization, per-repo-roadmap-progress, workflow-pipeline-stage-indicator, expandable-details, repository-stats |
-| `pmo.png` | Pmo | workflow-pipeline-stage-indicator, pmo-mode-dashboard |
-| `per-repo-conversational-interface.png` | Per-repo chat | per-repo-conversational-interface, chat-driven-doc-edit-proposals, chat-driven-task-operations |
-| `responsive-design.png` | Mobile | repository-tiers, responsive-design |
+| Shot file                               | Spec test     | Feature ids (promo/spots.json)                                                                                                                                                                                    |
+| --------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dashboard.png`                         | Dashboard     | health-scoring, ci-cd-status, smart-repo-type-detection, modern-dashboard                                                                                                                                         |
+| `repo-details.png`                      | Repo details  | code-coverage-visualization, lines-of-code-loc, contributor-analytics, task-management, roadmap-visualization, per-repo-roadmap-progress, workflow-pipeline-stage-indicator, expandable-details, repository-stats |
+| `pmo.png`                               | Pmo           | workflow-pipeline-stage-indicator, pmo-mode-dashboard                                                                                                                                                             |
+| `per-repo-conversational-interface.png` | Per-repo chat | per-repo-conversational-interface, chat-driven-doc-edit-proposals, chat-driven-task-operations                                                                                                                    |
+| `responsive-design.png`                 | Mobile        | repository-tiers, responsive-design                                                                                                                                                                               |
 
 - Run: adopt the repo and set a Docker image with the command in "Adopt it in a repo", then `npx playwright test -c playwright.visual-docs.config.ts`.
 - Update: edit this spec, run the tests, review the bot PR. The runner regenerates the PNGs in `docs/screenshots/`.

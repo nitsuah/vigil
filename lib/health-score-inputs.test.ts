@@ -25,16 +25,14 @@ describe('buildHealthScoreInputs', () => {
         expect(inputs.communityStandardsHealthy).toBe(1);
     });
 
-    it('leaves informational practices (journeys) out of the best-practices ratio', () => {
-        const withVisual = (status: string) => buildHealthScoreInputs({}, {
+    it('scores journeys, except where it is marked informational', () => {
+        const withJourneys = (status: string, informational: boolean) => buildHealthScoreInputs({}, {
             ...rows,
-            bestPractices: [...rows.bestPractices, { practice_type: 'journeys', status }],
+            bestPractices: [...rows.bestPractices, { practice_type: 'journeys', status, details: { informational } }],
         }, NOW);
-        for (const status of ['missing', 'healthy']) {
-            const inputs = withVisual(status);
-            expect(inputs.bestPracticesCount).toBe(3);
-            expect(inputs.bestPracticesHealthy).toBe(2);
-        }
+        expect(withJourneys('healthy', false)).toMatchObject({ bestPracticesCount: 4, bestPracticesHealthy: 3 });
+        expect(withJourneys('missing', false)).toMatchObject({ bestPracticesCount: 4, bestPracticesHealthy: 2 });
+        expect(withJourneys('missing', true)).toMatchObject({ bestPracticesCount: 3, bestPracticesHealthy: 2 });
     });
 
     it('reads coverage from the API shape (name instead of metric_name)', () => {

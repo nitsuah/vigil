@@ -8,7 +8,6 @@
 import { calculateDocHealth } from './doc-health';
 import type { HealthScoreInputs } from './health-score';
 import { isHealthProfileId } from './health-profiles';
-import { INFORMATIONAL_PRACTICES } from './visual-docs';
 
 /** The repos columns the score reads. */
 export interface RepoHealthFields {
@@ -35,7 +34,7 @@ export interface RepoHealthFields {
 /** The per-repo detail rows the score reads. */
 export interface RepoHealthRows {
     docStatuses: Array<{ doc_type: string; exists: boolean }>;
-    bestPractices: Array<{ practice_type: string; status: string }>;
+    bestPractices: Array<{ practice_type: string; status: string; details?: { informational?: boolean } | null }>;
     communityStandards: Array<{ status: string }>;
     // DB rows carry metric_name; the repo-details API renames it to name.
     metrics: Array<{ metric_name?: string | null; name?: string | null; value?: number | string | null }>;
@@ -61,8 +60,8 @@ export function buildHealthScoreInputs(
     // that carry open_issues_count's legacy DEFAULT 0, so NULL here means "no
     // scan": fall back to open_issues rather than scoring zero issues.
     const issuesScanned = repo.stale_issues_count != null;
-    // Informational practices (e.g. journeys) are shown but not scored.
-    const scoredPractices = rows.bestPractices.filter((bp) => !INFORMATIONAL_PRACTICES.includes(bp.practice_type));
+    // A practice that does not apply to the repo is shown but not scored.
+    const scoredPractices = rows.bestPractices.filter((bp) => !bp.details?.informational);
 
     return {
         healthProfile: isHealthProfileId(repo.health_profile) ? repo.health_profile : undefined,

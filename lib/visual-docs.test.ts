@@ -120,6 +120,12 @@ describe('journeys and the Actions PR setting', () => {
         expect(detectJourneys(['src/a.ts']).status).toBe('missing');
     });
 
+    it('scores journeys unless there is nothing to scaffold them into', () => {
+        expect(detectJourneys(['package.json']).details.informational).toBe(false);
+        expect(detectJourneys(['tests/journeys/a.py']).details.informational).toBe(false);
+        expect(detectJourneys(['main.py', 'web/package.json']).details.informational).toBe(true);
+    });
+
     it('hands off a /journeys run until nightly journeys are healthy', () => {
         expect(detectJourneys(['src/a.ts'], 'fire').details.fix).toMatchObject({ kind: 'handoff', command: '/journeys fire' });
         expect(detectJourneys(['tests/journeys/a.spec.ts'], 'fire').details.fix).toMatchObject({ kind: 'handoff' });
