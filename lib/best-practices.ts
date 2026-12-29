@@ -475,7 +475,7 @@ export async function checkBestPractices(
     const visualDocs = detectVisualDocs(fileList, readmeContent, repo, workflowYaml);
     practices.push({ type: VISUAL_DOCS_PRACTICE, ...visualDocs });
 
-    // 12. Nightly journeys — informational until rolled out
+    // 12. Nightly journeys
     practices.push({ type: JOURNEYS_PRACTICE, ...detectJourneys(fileList, repo) });
 
     // 13. "Allow GitHub Actions to create and approve pull requests": only checked

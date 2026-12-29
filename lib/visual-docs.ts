@@ -21,7 +21,6 @@ export const JOURNEYS_PRACTICE = 'journeys';
 export const ACTIONS_PR_PRACTICE = 'actions_pr_permission';
 
 /** Practice types shown in the UI but not counted in the health score. */
-export const INFORMATIONAL_PRACTICES: readonly string[] = [JOURNEYS_PRACTICE];
 
 export type RowGrade = 'pass' | 'partial' | 'fail';
 /** How a row gets fixed: a PR vigil opens itself, or a handoff the user (or an agent) runs. */
@@ -102,13 +101,16 @@ export function journeysHandoff(repo: string): RowFix {
 /**
  * Nightly journeys (nitsuah/.github journeys/STANDARD.md), from the file list:
  * healthy = a journeys workflow plus tests/journeys/ or e2e/journeys/,
- * dormant = journeys without the nightly, missing = neither. Informational.
+ * dormant = journeys without the nightly, missing = neither. Scored, except in
+ * a repo with no journeys and no root package.json (nothing to scaffold), where
+ * it is informational.
  */
-export function detectJourneys(fileList: string[], repo?: string): { status: HealthState; details: { exists: boolean; dirs: string[]; workflow: string | null; informational: true; fix: RowFix | null } } {
+export function detectJourneys(fileList: string[], repo?: string): { status: HealthState; details: { exists: boolean; dirs: string[]; workflow: string | null; informational: boolean; fix: RowFix | null } } {
     const dirs = [...new Set(fileList.map(f => f.match(/^((?:tests|e2e)\/journeys)\//)?.[1]).filter((d): d is string => !!d))];
     const workflow = fileList.find(f => /^\.github\/workflows\/[^/]*journeys[^/]*\.ya?ml$/i.test(f)) ?? null;
     const status: HealthState = dirs.length && workflow ? 'healthy' : dirs.length ? 'dormant' : 'missing';
-    return { status, details: { exists: dirs.length > 0, dirs, workflow, informational: true, fix: repo && status !== 'healthy' ? journeysHandoff(repo) : null } };
+    const informational = !dirs.length && !workflow && !fileList.includes('package.json');
+    return { status, details: { exists: dirs.length > 0, dirs, workflow, informational, fix: repo && status !== 'healthy' ? journeysHandoff(repo) : null } };
 }
 
 export interface VisualDocsDetails {
@@ -273,7 +275,7 @@ export function visualSetup(rows: VisualSetupRow[]) {
         elements: d.elements ?? null,
         embedded_in_readme: (d.embedded?.length ?? 0) > 0 || !!d.inlineMermaid,
         actions_pr_permission: actions ? { status: actions.status, fix: (actions.details as { fix?: RowFix | null } | undefined)?.fix ?? null } : null,
-        journeys: journeys ? { status: journeys.status, informational: true } : null,
+        journeys: journeys ? { status: journeys.status, informational: (journeys.details as { informational?: boolean } | undefined)?.informational === true } : null,
     };
 }
 
