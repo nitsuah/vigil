@@ -2,13 +2,14 @@
 
 ## Unreleased
 
-- Refactor: `useRepoActions` is now a thin hook over `hooks/repo-actions/` modules (repo management, template fixes, sync); same return value.
+- Feature: click a repo on the PMO relationship map to see its details, what it uses and what uses it; nodes have depth shading and work from the keyboard. (#782, #783)
 - Feature: delete stale branches from the dashboard (badge, checklist, confirmation; default, protected and open-PR branches excluded) and clean up hidden repos in one step. (#766, #773, #780)
 - Fix: Fix All no longer writes placeholder FEATURES/METRICS files, deploy badges for workflows that do not exist (or `YOUR_SITE_ID` Netlify badges), or a LICENSE nobody asked for; skipped items are listed with the reason. (#668)
 - Fix: README screenshots wait for every row's details before capture, so the Docs column is never caught half loaded.
 
 - Chore: Dependabot skips TypeScript major bumps until `typescript-eslint` and `eslint-config-next` accept 7.x.
 - Chore: clear Semgrep SAST findings: pin workflow actions to commit SHAs, add a Dependabot cooldown, pass console format values as arguments, read fix-route templates through `readTemplate`, pass an explicit GCM auth tag length, and build the promo page URL with `pathToFileURL`.
+- Refactor: `useRepoActions` is now a thin hook over `hooks/repo-actions/` modules (repo management, template fixes, sync); same return value.
 - Refactor: extract EmptyRepoState and DashboardTableHead from app/HomeDashboard.tsx. (#688)
 - Refactor: extract the logo and title cluster from components/Header.tsx into components/header/HeaderBrand.tsx. (#687)
 - Refactor: extract DocStatusDisplay from components/dashboard/RepoTableRow.tsx into repo-row/DocStatusDisplay.tsx. (#683)
