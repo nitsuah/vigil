@@ -438,7 +438,7 @@ export default function Dashboard() {
                   onFixAllStandards={() => handleFixAllStandards(repo.full_name)}
                   onFixPractice={(type) => handleFixPractice(repo.full_name, type)}
                   onFixAllPractices={() => handleFixAllPractices(repo.full_name)}
-                  onGenerateSummary={() => handleGenerateSummary(repo.name)}
+                  onGenerateSummary={(automatic) => handleGenerateSummary(repo.name, automatic)}
                   onSyncSingleRepo={() => handleSyncAndRefresh(repo.name)}
                   onUnhide={() => handleRestoreRepo(repo.name)}
                   onDelete={() => handleDeleteAndForget(repo)}
@@ -486,7 +486,7 @@ export default function Dashboard() {
                       onFixAllStandards={() => handleFixAllStandards(repo.full_name)}
                       onFixPractice={(type) => handleFixPractice(repo.full_name, type)}
                       onFixAllPractices={() => handleFixAllPractices(repo.full_name)}
-                      onGenerateSummary={() => handleGenerateSummary(repo.name)}
+                      onGenerateSummary={(automatic) => handleGenerateSummary(repo.name, automatic)}
                       onSyncSingleRepo={() => handleSyncAndRefresh(repo.name)}
                       onUnhide={() => handleRestoreRepo(repo.name)}
                       onDelete={() => handleDeleteAndForget(repo)}

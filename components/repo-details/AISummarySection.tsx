@@ -1,10 +1,14 @@
 "use client";
 
 import { Sparkles, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { finishedSummary } from '@/lib/summary-text';
 
 const STALE_AFTER_MS = 180 * 24 * 60 * 60 * 1000;
+
+// Repos already regenerated on their own since the page loaded: one attempt
+// each, so a failing provider isn't called again on every expand.
+const autoRefreshed = new Set<string>();
 
 interface AISummarySectionProps {
   aiSummary?: string;
@@ -12,7 +16,8 @@ interface AISummarySectionProps {
   repoName?: string;
   isAuthenticated?: boolean;
   generatingSummary?: boolean;
-  onGenerateSummary?: () => void;
+  /** `automatic` is true when nobody pressed Generate, so failures stay quiet. */
+  onGenerateSummary?: (automatic?: boolean) => void;
   onDismiss?: () => void;
 }
 
@@ -38,6 +43,15 @@ export function AISummarySection({
   // so only whole sentences are shown. Undated ones also predate that guard and
   // may describe an old version of the project, so visitors don't see them.
   const shown = hasSummary && (isAuthenticated || generated) ? finishedSummary(aiSummary) : null;
+
+  // A saved summary that is stale or cut off is replaced when its owner opens
+  // the report. Repos with no summary wait for Generate.
+  const needsRefresh = Boolean(hasSummary) && (outOfDate || !finishedSummary(aiSummary!));
+  useEffect(() => {
+    if (!needsRefresh || !isAuthenticated || !onGenerateSummary || !repoName || autoRefreshed.has(repoName)) return;
+    autoRefreshed.add(repoName);
+    onGenerateSummary(true);
+  }, [needsRefresh, isAuthenticated, onGenerateSummary, repoName]);
 
   return (
     <div className="bg-gradient-to-br from-purple-900/30 via-slate-800/50 to-purple-800/20 rounded-lg overflow-hidden border border-purple-500/40 shadow-lg shadow-purple-500/10 hover:border-purple-400/50 transition-colors">
@@ -87,7 +101,7 @@ export function AISummarySection({
               <p className="text-sm text-slate-200 leading-relaxed pr-6">{shown}</p>
               <p className="mt-1 text-[11px] text-slate-400">
                 {generated ? `Generated ${generated}` : 'Generation date not recorded'}
-                {outOfDate && isAuthenticated && <span className="text-amber-400"> · May be out of date; generate to refresh</span>}
+                {outOfDate && isAuthenticated && <span className="text-amber-400"> · May be out of date</span>}
               </p>
             </div>
           ) : (

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { AISummarySection } from './AISummarySection';
 
@@ -37,5 +37,25 @@ describe('AISummarySection', () => {
     unmount();
     render(<AISummarySection aiSummary="A tool." generatedAt={daysAgo(200)} />);
     expect(screen.getByText(/May be out of date/)).toBeTruthy();
+  });
+
+  it('regenerates a stale or cut-off summary once, on its own, for a signed-in user', () => {
+    const generate = vi.fn();
+    const props = { repoName: 'stale-repo', onGenerateSummary: generate };
+    const { unmount } = render(<AISummarySection {...props} aiSummary="A tool." />);
+    unmount();
+    render(<AISummarySection {...props} aiSummary="A tool." />);
+    expect(generate.mock.calls).toEqual([[true]]);
+    cleanup();
+    render(<AISummarySection repoName="cut-repo" onGenerateSummary={generate} aiSummary="A tool with," generatedAt={new Date().toISOString()} />);
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not regenerate for visitors, fresh summaries, or repos with none', () => {
+    const generate = vi.fn();
+    render(<AISummarySection repoName="visitor-repo" onGenerateSummary={generate} isAuthenticated={false} aiSummary="A tool." />);
+    render(<AISummarySection repoName="fresh-repo" onGenerateSummary={generate} aiSummary="A tool." generatedAt={new Date().toISOString()} />);
+    render(<AISummarySection repoName="empty-repo" onGenerateSummary={generate} />);
+    expect(generate).not.toHaveBeenCalled();
   });
 });
