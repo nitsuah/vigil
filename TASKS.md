@@ -106,11 +106,11 @@ _None open. The rate-limiter identity item is under Done._
   - Partial 2026-10-28 (#345): scoped least-privilege keys via `MCP_SCOPED_KEYS` shipped (per-tool scopes, ACL matrix in docs/MCP.md); per-user identity and revocation remain.
   - Acceptance Criteria: `api_tokens` table storing only a hash, with `user_id`, `name`, `created_at`, `last_used_at`, `revoked_at`; tokens resolve to the owning user's `getAccessibleRepoIds` scope rather than full portfolio; a small Settings panel to create (shown once), list, and revoke; the shared `MCP_API_KEY` keeps working as the admin key.
 
-- [ ] Add a dark and light mode toggle.
+- [x] Add a dark and light mode toggle.
   - Priority: P3
   - Context: theme preferences are still not user-configurable.
   - Acceptance Criteria: the UI supports a persistent theme toggle.
-  - 2026-12-30: colour tokens in place with no visual change; the light theme and toggle follow (#763).
+  - Done 2026-12-30: light theme and header toggle; follows the system until a choice is saved (`vigil-theme`); muted text and solid buttons meet AA in both (#763).
 
 - [ ] **[2027-Q1]** Add technical-debt trending (velocity scoring + trending shipped in PRs #200/#204).
   - Priority: P3

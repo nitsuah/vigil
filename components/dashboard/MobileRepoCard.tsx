@@ -338,7 +338,7 @@ export function MobileRepoCard({
               >
                 <GitPullRequest className="h-3.5 w-3.5" />
                 {blocked > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-amber-500 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 bg-amber-700 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
                     {blocked}
                   </span>
                 )}
@@ -364,7 +364,7 @@ export function MobileRepoCard({
                   title={staleTitle}
                 >
                   <GitPullRequest className="h-3.5 w-3.5" />
-                  <span className="absolute -top-1 -right-1 bg-purple-500 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 bg-purple-600 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
                     {repo.stale_review_count}
                   </span>
                 </a>
@@ -383,7 +383,7 @@ export function MobileRepoCard({
                   }}
                 >
                   <GitBranch className="h-3.5 w-3.5" />
-                  <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 bg-rose-600 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
                     {repo.zombie_branch_count}
                   </span>
                 </button>
@@ -396,7 +396,7 @@ export function MobileRepoCard({
                   title={`${repo.zombie_branch_count} stale branch(es) with no commits in 30+ days`}
                 >
                   <GitBranch className="h-3.5 w-3.5" />
-                  <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 bg-rose-600 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
                     {repo.zombie_branch_count}
                   </span>
                 </a>
@@ -411,7 +411,7 @@ export function MobileRepoCard({
                 title={`${repo.open_issues_count} open issues`}
               >
                 <AlertCircle className="h-3.5 w-3.5" />
-                <span className="absolute -top-1 -right-1 bg-orange-500 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 bg-orange-700 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
                   {repo.open_issues_count}
                 </span>
               </a>
@@ -425,7 +425,7 @@ export function MobileRepoCard({
                 title={`${repo.vuln_alert_count} vulnerability alerts`}
               >
                 <Shield className="h-3.5 w-3.5" />
-                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[9px] font-bold rounded-full h-3.5 min-w-3.5 px-0.5 flex items-center justify-center">
                   {repo.vuln_alert_count}
                 </span>
               </a>

@@ -40,7 +40,7 @@ function HealthBadge({ score }: { score: number | null }): React.JSX.Element {
             title={`Health: ${score ?? 'unknown'}/100`}
         >
             {score === null ? '?' : healthGrade(score)}
-            {score !== null && <span className="text-[9px] font-normal opacity-70 tabular-nums">{score}</span>}
+            {score !== null && <span className="text-[9px] font-normal tabular-nums">{score}</span>}
         </span>
     );
 }
@@ -329,7 +329,7 @@ export function RepoWorkGrid({ repos, refreshKey, onHandoff }: {
                         type="button"
                         onClick={() => toggle(p)}
                         aria-pressed={priorities.has(p)}
-                        className={`px-2 py-0.5 rounded border text-[11px] font-medium transition-opacity ${CHIP_COLOR[p]} ${priorities.has(p) ? '' : 'opacity-40'}`}
+                        className={`px-2 py-0.5 rounded border text-[11px] font-medium transition-colors ${priorities.has(p) ? CHIP_COLOR[p] : 'text-slate-500 border-slate-700 line-through'}`}
                     >
                         {p === 'none' ? 'None' : p} <span className="tabular-nums">{summary?.by_priority[p] ?? 0}</span>
                     </button>
@@ -351,7 +351,7 @@ export function RepoWorkGrid({ repos, refreshKey, onHandoff }: {
                 </div>
             )}
             {view?.truncated && (
-                <p className="text-[11px] text-amber-400/80">
+                <p className="text-[11px] text-amber-400">
                     Showing the {view.tasks.length} most urgent of {view.total} matching tasks.
                 </p>
             )}

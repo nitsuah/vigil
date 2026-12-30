@@ -29,7 +29,7 @@ export function PrBadges({ repo }: { repo: Repo }) {
           >
             <GitPullRequest className="h-4 w-4" />
             {blocked > 0 && (
-              <span className="absolute -top-1 -right-1 bg-amber-500 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 bg-amber-700 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
                 {blocked}
               </span>
             )}
@@ -57,7 +57,7 @@ export function PrBadges({ repo }: { repo: Repo }) {
             onClick={(e: React.MouseEvent<HTMLAnchorElement>) => e.stopPropagation()}
           >
             <GitPullRequest className="h-4 w-4" />
-            <span className="absolute -top-1 -right-1 bg-purple-500 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
+            <span className="absolute -top-1 -right-1 bg-purple-600 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
               {repo.stale_review_count}
             </span>
           </a>

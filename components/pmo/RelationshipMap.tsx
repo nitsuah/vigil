@@ -380,7 +380,7 @@ export function RelationshipMap({ repos }: { repos: PmoRepoSummary[] }): React.J
                     <div className="rounded-xl border border-tint/8 bg-slate-900/60 divide-y divide-tint/5">
                         {proposed.length > 0 && (
                             <div>
-                                <p className="px-3 pt-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400/80">Needs review</p>
+                                <p className="px-3 pt-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400">Needs review</p>
                                 <ul>{proposed.map((e) => <EdgeRow key={e.id} edge={e} onChanged={() => void load()} />)}</ul>
                             </div>
                         )}

@@ -182,7 +182,7 @@ export function FeaturesSection({ features, isExpanded: isExpandedProp, onToggle
                 <button
                   onClick={handleSuggest}
                   disabled={suggesting}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-medium bg-orange-600 hover:bg-orange-700 text-white transition-colors disabled:opacity-50 shrink-0"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-medium bg-orange-700 hover:bg-orange-800 text-white transition-colors disabled:opacity-50 shrink-0"
                 >
                   {suggesting ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Sparkles className="h-2.5 w-2.5" />}
                   {suggesting ? 'Thinking…' : 'Suggest'}

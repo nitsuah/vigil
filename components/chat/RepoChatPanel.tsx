@@ -211,7 +211,7 @@ export function RepoChatPanel({
                                     <button
                                       onClick={() => onApplyProposal(message.proposal!)}
                                       disabled={sending}
-                                      className="px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded transition-colors disabled:opacity-50 flex items-center gap-1"
+                                      className="px-3 py-1.5 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded transition-colors disabled:opacity-50 flex items-center gap-1"
                                     >
                                       <Check className="h-3 w-3" />
                                       Apply

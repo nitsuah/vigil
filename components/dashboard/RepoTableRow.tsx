@@ -224,7 +224,7 @@ export function RepoTableRow({
                   }}
                 >
                   <GitBranch className="h-4 w-4" />
-                  <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 bg-rose-600 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
                     {repo.zombie_branch_count}
                   </span>
                 </button>
@@ -238,7 +238,7 @@ export function RepoTableRow({
                   onClick={(e) => e.stopPropagation()}
                 >
                   <GitBranch className="h-4 w-4" />
-                  <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 bg-rose-600 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
                     {repo.zombie_branch_count}
                   </span>
                 </a>
@@ -255,7 +255,7 @@ export function RepoTableRow({
                 onClick={(e) => e.stopPropagation()}
               >
                 <AlertCircle className="h-4 w-4" />
-                <span className="absolute -top-1 -right-1 bg-orange-500 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 bg-orange-700 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
                   {repo.open_issues_count}
                 </span>
               </a>
@@ -270,7 +270,7 @@ export function RepoTableRow({
                 onClick={(e) => e.stopPropagation()}
               >
                 <Shield className="h-4 w-4" />
-                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
                   {repo.vuln_alert_count}
                 </span>
               </a>

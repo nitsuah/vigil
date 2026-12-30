@@ -12,6 +12,7 @@
 - Chore: clear Semgrep SAST findings: pin workflow actions to commit SHAs, add a Dependabot cooldown, pass console format values as arguments, read fix-route templates through `readTemplate`, pass an explicit GCM auth tag length, and build the promo page URL with `pathToFileURL`.
 - Refactor: `useRepoActions` is now a thin hook over `hooks/repo-actions/` modules (repo management, template fixes, sync); same return value.
 - Refactor: extract EmptyRepoState and DashboardTableHead from app/HomeDashboard.tsx. (#688)
+- Light theme with a header toggle: follows the system on a first visit, remembers your choice, no flash on load; contrast fixes apply to both themes. (#763)
 - Refactor: theme colour tokens (page background and text, hairline borders, relationship map) ahead of light mode; no visual change. (#763)
 - Scoring: the nightly `journeys` practice now counts in the health score; repos with no journeys and no root `package.json` are not marked down. (#716)
 - Refactor: extract the logo and title cluster from components/Header.tsx into components/header/HeaderBrand.tsx. (#687)

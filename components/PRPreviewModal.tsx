@@ -235,7 +235,7 @@ export function PRPreviewModal({
                     onClick={() => setDiffView(!diffView)}
                     className={`px-2 py-1 ${
                       diffView
-                        ? 'bg-green-600 hover:bg-green-700 text-white'
+                        ? 'bg-green-700 hover:bg-green-800 text-white'
                         : 'bg-slate-700 hover:bg-slate-600 text-slate-200'
                     } rounded text-xs font-medium transition-colors`}
                     title="View changes compared to original template"

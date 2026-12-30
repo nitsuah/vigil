@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { auth } from "@/auth";
 import { SessionProvider } from "next-auth/react";
 
@@ -45,7 +46,10 @@ export default async function RootLayout({
   const session = await auth();
 
   return (
-    <html lang="en" className="dark">
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className={`${inter.className} bg-slate-950 text-foreground antialiased`}>
         <SessionProvider session={session}>
           <main className="w-full">{children}</main>
