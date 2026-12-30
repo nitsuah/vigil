@@ -45,7 +45,8 @@ test.describe('light theme', () => {
       await page.goto('/pmo');
       await expect(page.getByText('3 confirmed · 1 proposed')).toBeVisible({ timeout: 60_000 });
       await settle(page);
-      await page.getByText('3 confirmed · 1 proposed').scrollIntoViewIfNeeded();
+      // The map sits below the fold; bring its heading to the top of the pane.
+      await page.getByText('3 confirmed · 1 proposed').evaluate((el) => el.scrollIntoView());
       await expect(page.getByText('proposed by agent')).toBeVisible();
     });
   });
