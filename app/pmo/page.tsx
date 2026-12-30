@@ -12,6 +12,7 @@ import { PmoChat } from '@/components/pmo/PmoChat';
 import { RepoWorkGrid } from '@/components/pmo/RepoWorkGrid';
 import { JourneysRollup } from '@/components/pmo/JourneysRollup';
 import { RelationshipMap } from '@/components/pmo/RelationshipMap';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 // ─── pipeline stage count cell ────────────────────────────────────────────────
 
@@ -128,6 +129,7 @@ export default function PmoDashboard(): React.JSX.Element | null {
                             {lastFetched.toLocaleTimeString()}
                         </span>
                     )}
+                    <ThemeToggle />
                     <button
                         type="button"
                         onClick={() => setChatOpen(o => !o)}
@@ -192,7 +194,7 @@ export default function PmoDashboard(): React.JSX.Element | null {
                                     </span>
                                 )}
                                 {portfolio.stale_count > 0 && (
-                                    <span className="flex items-center gap-1 text-amber-400/80">
+                                    <span className="flex items-center gap-1 text-amber-400">
                                         <AlertTriangle className="h-3 w-3" />
                                         {portfolio.stale_count} item{portfolio.stale_count !== 1 ? 's' : ''} without a linked PR
                                     </span>

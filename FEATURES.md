@@ -8,6 +8,7 @@ Status guide: features listed here are shipped unless explicitly marked as plann
 
 ### 📊 Repository Intelligence
 
+- **Light and Dark Themes**: toggle in the headers and Settings; follows the system setting until you choose.
 - **Health Scoring**: Profile-aware health scores (0-100) with Starter, Production, and Enterprise maturity profiles, per-component breakdowns, and security posture scoring that separates control enablement from open findings
 - **Documentation Tracking**: Monitors presence and status of key docs with 4-state health model (Missing, Dormant, Malformed, Healthy)
 - **Template Health Detection**: Content hashing to detect unchanged/stale templates marked as "dormant" state

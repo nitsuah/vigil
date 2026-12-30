@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Modal } from './Modal';
+import { ThemeToggle } from './ThemeToggle';
 import { AlertTriangle, Check, Loader2, Trash2 } from 'lucide-react';
 import { byokPromptKey } from '@/lib/byok-prompt-key';
 
@@ -219,6 +220,11 @@ function SettingsModalBody({ isOpen, onClose, userIdentity }: SettingsModalProps
             {saving ? 'Saving…' : status?.hasKey ? 'Replace key' : 'Save key'}
           </button>
         </form>
+
+        <div className="flex items-center justify-between pt-2 border-t border-slate-700/50 text-slate-400">
+          <span>Theme</span>
+          <ThemeToggle />
+        </div>
       </div>
     </Modal>
   );

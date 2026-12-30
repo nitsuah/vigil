@@ -12,6 +12,7 @@ import { REPO_TIERS, type TierFilter } from "@/lib/repo-tier";
 import { type SortField, type SortDirection } from "@/lib/repo-sort";
 import { useRateLimit, RateLimitDisplay } from "./RateLimitIndicator";
 import { ProfileMenu } from "./ProfileMenu";
+import { ThemeToggle } from "./ThemeToggle";
 import { HeaderBrand } from "./header/HeaderBrand";
 
 interface HeaderProps {
@@ -141,7 +142,7 @@ export default function Header(props: HeaderProps = {}) {
                                         <button
                                             type="submit"
                                             disabled={addingRepo || !addRepoUrl?.trim()}
-                                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed text-white rounded text-xs font-medium transition-all flex items-center gap-1.5 min-w-[60px] justify-center"
+                                            className="px-2.5 py-1 bg-emerald-700 hover:brightness-90 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed text-white rounded text-xs font-medium transition-all flex items-center gap-1.5 min-w-[60px] justify-center"
                                         >
                                             {addingRepo ? (
                                                 <>
@@ -348,6 +349,8 @@ export default function Header(props: HeaderProps = {}) {
                     </>
                 )}
 
+                <ThemeToggle />
+
                 {session ? (
                     <ProfileMenu session={session} onStartTour={onStartTour} />
                 ) : (
@@ -363,6 +366,7 @@ export default function Header(props: HeaderProps = {}) {
 
             {/* Mobile-only right cluster */}
             <div className="flex md:hidden items-center gap-2">
+                <ThemeToggle />
                 {session && (
                     <button
                         onClick={() => setMobileMenuOpen(o => !o)}
@@ -483,7 +487,7 @@ export default function Header(props: HeaderProps = {}) {
                         <button
                             type="submit"
                             disabled={addingRepo || !addRepoUrl?.trim()}
-                            className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-lg text-sm font-medium"
+                            className="px-3 py-2 bg-emerald-700 hover:brightness-90 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-lg text-sm font-medium"
                         >
                             {addingRepo ? 'Adding…' : 'Add'}
                         </button>

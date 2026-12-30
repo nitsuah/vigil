@@ -123,7 +123,7 @@ export function BranchBulkDeleteModal({ repo, onClose, onDeleted }: BranchBulkDe
             <button
               onClick={() => setConfirming(true)}
               disabled={selected.size === 0 || tooMany || deleting}
-              className="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Delete selected ({selected.size})
             </button>
