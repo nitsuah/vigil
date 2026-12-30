@@ -1,5 +1,4 @@
 import { readdirSync, readFileSync } from 'fs';
-import path from 'path';
 import { describe, expect, it } from 'vitest';
 
 // The light theme turns these shades pale (app/globals.css), so a white label
@@ -13,11 +12,9 @@ function paleUnderWhite(line: string): boolean {
 }
 
 const sources = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-        const file = path.join(dir, e.name);
-        if (e.isDirectory()) return sources(file);
-        return /\.tsx?$/.test(e.name) && !e.name.includes('.test.') ? [file] : [];
-    });
+    readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .filter((name) => /\.tsx?$/.test(name) && !name.includes('.test.'))
+        .map((name) => `${dir}/${name}`);
 
 describe('white text in the light theme', () => {
     it('spots a pale background, hover and gradient included', () => {
