@@ -4,6 +4,8 @@ import { Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { finishedSummary } from '@/lib/summary-text';
 
+const STALE_AFTER_MS = 180 * 24 * 60 * 60 * 1000;
+
 interface AISummarySectionProps {
   aiSummary?: string;
   generatedAt?: string | null;
@@ -27,12 +29,15 @@ export function AISummarySection({
 
   const hasSummary = aiSummary && aiSummary.trim() && !aiSummary.startsWith('Summary unavailable');
 
+  const generatedMs = generatedAt ? Date.parse(generatedAt) : NaN;
+  const generated = Number.isNaN(generatedMs) ? null : new Date(generatedMs).toISOString().slice(0, 10);
+  const [openedAt] = useState(() => Date.now());
+  const outOfDate = !generated || openedAt - generatedMs > STALE_AFTER_MS;
+
   // Summaries saved before cut-off generations were rejected may end mid-sentence,
-  // so only whole sentences are shown.
-  const shown = hasSummary ? finishedSummary(aiSummary) : null;
-  const generated = generatedAt && !Number.isNaN(Date.parse(generatedAt))
-    ? new Date(generatedAt).toISOString().slice(0, 10)
-    : null;
+  // so only whole sentences are shown. Undated ones also predate that guard and
+  // may describe an old version of the project, so visitors don't see them.
+  const shown = hasSummary && (isAuthenticated || generated) ? finishedSummary(aiSummary) : null;
 
   return (
     <div className="bg-gradient-to-br from-purple-900/30 via-slate-800/50 to-purple-800/20 rounded-lg overflow-hidden border border-purple-500/40 shadow-lg shadow-purple-500/10 hover:border-purple-400/50 transition-colors">
@@ -82,6 +87,7 @@ export function AISummarySection({
               <p className="text-sm text-slate-200 leading-relaxed pr-6">{shown}</p>
               <p className="mt-1 text-[11px] text-slate-400">
                 {generated ? `Generated ${generated}` : 'Generation date not recorded'}
+                {outOfDate && isAuthenticated && <span className="text-amber-400"> · May be out of date; generate to refresh</span>}
               </p>
             </div>
           ) : (

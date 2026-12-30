@@ -20,4 +20,22 @@ describe('AISummarySection', () => {
     expect(screen.getByText('No AI summary generated yet.')).toBeTruthy();
     expect(screen.queryByText('A portfolio site.')).toBeNull();
   });
+
+  it('hides an undated summary from visitors and flags it for signed-in users', () => {
+    const { unmount } = render(<AISummarySection aiSummary="Overseer is a dashboard." isAuthenticated={false} />);
+    expect(screen.queryByText('Overseer is a dashboard.')).toBeNull();
+    unmount();
+    render(<AISummarySection aiSummary="Overseer is a dashboard." />);
+    expect(screen.getByText('Overseer is a dashboard.')).toBeTruthy();
+    expect(screen.getByText(/May be out of date/)).toBeTruthy();
+  });
+
+  it('flags a summary older than 180 days, not a recent one', () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const { unmount } = render(<AISummarySection aiSummary="A tool." generatedAt={daysAgo(30)} />);
+    expect(screen.queryByText(/May be out of date/)).toBeNull();
+    unmount();
+    render(<AISummarySection aiSummary="A tool." generatedAt={daysAgo(200)} />);
+    expect(screen.getByText(/May be out of date/)).toBeTruthy();
+  });
 });

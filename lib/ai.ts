@@ -33,7 +33,9 @@ Files provided:
     }
 
     try {
-        const { text } = await generateWithFailover(prompt, { useShortResponse: true });
+        // Room to finish: some models spend output tokens on reasoning, which
+        // cut two-sentence summaries off at the short-response limit.
+        const { text } = await generateWithFailover(prompt, { useShortResponse: true, maxTokens: 2048 });
         // null: nothing finished to save, so the caller keeps the old summary.
         return finishedSummary(text);
     } catch (error) {

@@ -14,6 +14,7 @@
 - Refactor: extract EmptyRepoState and DashboardTableHead from app/HomeDashboard.tsx. (#688)
 - Refactor: theme colour tokens (page background and text, hairline borders, relationship map) ahead of light mode; no visual change. (#763)
 - Scoring: the nightly `journeys` practice now counts in the health score; repos with no journeys and no root `package.json` are not marked down. (#716)
+- Fix: visitors no longer see AI summaries with no generation date; signed-in users are told when one may be out of date, and summaries get more room to finish. (#574)
 - Refactor: extract the logo and title cluster from components/Header.tsx into components/header/HeaderBrand.tsx. (#687)
 - Refactor: extract DocStatusDisplay from components/dashboard/RepoTableRow.tsx into repo-row/DocStatusDisplay.tsx. (#683)
 - Refactor: split lib/showcase.ts (503 lines) into lib/showcase-yaml.ts (YAML comment stripping and job block parsing utilities) and lib/showcase.ts re-exports them. (#699)
