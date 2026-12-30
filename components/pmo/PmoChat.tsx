@@ -156,7 +156,7 @@ export function PmoChat({
     return (
         <div className="flex flex-col h-full">
             {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-white/8 shrink-0">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-tint/8 shrink-0">
                 <div className="flex items-center gap-2">
                     <Bot className="h-4 w-4 text-indigo-400" />
                     <span className="text-sm font-semibold text-slate-200">PMO Assistant</span>
@@ -178,7 +178,7 @@ export function PmoChat({
                     <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                         <div className={`max-w-[90%] ${msg.role === 'user'
                             ? 'bg-indigo-600/25 border border-indigo-500/30 text-slate-200'
-                            : 'bg-slate-800/60 border border-white/8 text-slate-300'
+                            : 'bg-slate-800/60 border border-tint/8 text-slate-300'
                             } rounded-xl px-3 py-2.5 text-xs leading-relaxed`}
                         >
                             <p className="whitespace-pre-wrap">{msg.content}</p>
@@ -195,7 +195,7 @@ export function PmoChat({
 
                 {loading && (
                     <div className="flex justify-start">
-                        <div className="bg-slate-800/60 border border-white/8 rounded-xl px-3 py-2.5">
+                        <div className="bg-slate-800/60 border border-tint/8 rounded-xl px-3 py-2.5">
                             <div className="flex items-center gap-1.5">
                                 <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: '0ms' }} />
                                 <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: '150ms' }} />
@@ -223,7 +223,7 @@ export function PmoChat({
                             type="button"
                             onClick={() => void send(p)}
                             disabled={loading}
-                            className="text-[10px] text-slate-400 bg-slate-800/60 border border-white/10 hover:border-indigo-500/40 hover:text-indigo-300 rounded-lg px-2.5 py-1.5 transition-all text-left leading-snug"
+                            className="text-[10px] text-slate-400 bg-slate-800/60 border border-tint/10 hover:border-indigo-500/40 hover:text-indigo-300 rounded-lg px-2.5 py-1.5 transition-all text-left leading-snug"
                         >
                             {p}
                         </button>
@@ -232,7 +232,7 @@ export function PmoChat({
             )}
 
             {/* Input */}
-            <div className="px-4 pb-4 pt-2 shrink-0 border-t border-white/5">
+            <div className="px-4 pb-4 pt-2 shrink-0 border-t border-tint/5">
                 <div className="flex items-end gap-2">
                     <textarea
                         ref={inputRef}
@@ -242,7 +242,7 @@ export function PmoChat({
                         disabled={loading}
                         rows={1}
                         placeholder="Ask about portfolio health, suggest roadmap items…"
-                        className="flex-1 min-w-0 resize-y rounded-lg bg-slate-800/60 border border-white/10 focus:border-indigo-500/50 focus:outline-none text-base sm:text-xs text-slate-200 placeholder-slate-600 px-3 py-2 leading-relaxed disabled:opacity-50 transition-colors"
+                        className="flex-1 min-w-0 resize-y rounded-lg bg-slate-800/60 border border-tint/10 focus:border-indigo-500/50 focus:outline-none text-base sm:text-xs text-slate-200 placeholder-slate-600 px-3 py-2 leading-relaxed disabled:opacity-50 transition-colors"
                         maxLength={2000}
                         style={{ maxHeight: '200px' }}
                         onInput={e => {

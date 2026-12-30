@@ -134,10 +134,10 @@ function RepoWorkCard({ group, onHandoff }: {
 
     return (
         <article
-            className={`rounded-xl border bg-slate-900/60 flex flex-col min-w-0 ${stale ? 'border-amber-500/30' : 'border-white/8'}`}
+            className={`rounded-xl border bg-slate-900/60 flex flex-col min-w-0 ${stale ? 'border-amber-500/30' : 'border-tint/8'}`}
             aria-label={repo.full_name}
         >
-            <header className="px-3 py-2 flex items-center gap-2 border-b border-white/5">
+            <header className="px-3 py-2 flex items-center gap-2 border-b border-tint/5">
                 <a
                     href={repo.url}
                     target="_blank"
@@ -168,7 +168,7 @@ function RepoWorkCard({ group, onHandoff }: {
                 </span>
             </header>
 
-            <ul className="flex-1 divide-y divide-white/5">
+            <ul className="flex-1 divide-y divide-tint/5">
                 {shown.map((t, i) => (
                     <li key={`${t.title}-${i}`} className="flex items-center gap-2 px-3 py-1.5 text-xs">
                         <span className={`shrink-0 w-8 text-center rounded border py-px text-[10px] font-semibold ${CHIP_COLOR[t.priority ?? 'none']}`}>
@@ -184,7 +184,7 @@ function RepoWorkCard({ group, onHandoff }: {
                 ))}
             </ul>
 
-            <footer className="px-3 py-1.5 flex items-center gap-3 text-[11px] text-slate-500 border-t border-white/5">
+            <footer className="px-3 py-1.5 flex items-center gap-3 text-[11px] text-slate-500 border-t border-tint/5">
                 {hidden > 0 || showAll ? (
                     <button type="button" onClick={() => setShowAll((s) => !s)} className="hover:text-slate-300">
                         {showAll ? 'Show less' : `+${hidden} more`}
@@ -204,7 +204,7 @@ function RepoWorkCard({ group, onHandoff }: {
             </footer>
 
             {showRoadmap && (
-                <ul className="px-3 pb-2 space-y-1 border-t border-white/5 pt-1.5">
+                <ul className="px-3 pb-2 space-y-1 border-t border-tint/5 pt-1.5">
                     {repo.in_progress_items.map((item) => (
                         <li key={item.id} className="flex items-center gap-2 text-[11px]">
                             <span className={`shrink-0 h-1.5 w-1.5 rounded-full ${item.linked_pr_number ? 'bg-violet-400' : 'bg-blue-400'}`} />
@@ -377,7 +377,7 @@ export function RepoWorkGrid({ repos, refreshKey, onHandoff }: {
                             target="_blank"
                             rel="noopener noreferrer"
                             title={`${repo.full_name} · ${open_total} open task(s) at other priorities`}
-                            className="flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-white/8 bg-slate-900/60 text-slate-300 hover:border-white/20"
+                            className="flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-tint/8 bg-slate-900/60 text-slate-300 hover:border-tint/20"
                         >
                             {repo.name}
                             <span className={`tabular-nums text-[10px] ${gradeColor(repo.health_score).split(' ')[0]}`}>{repo.health_score ?? '?'}</span>

@@ -7,12 +7,12 @@ import type { Relationship, RelationshipKind } from '@/lib/relationships';
 import { RelationshipDetail } from './RelationshipDetail';
 
 const KIND_COLOR: Record<RelationshipKind, string> = {
-    depends_on:  '#60a5fa', // blue-400
-    calls:       '#34d399', // emerald-400
-    deploys:     '#f472b6', // pink-400
-    embeds:      '#fbbf24', // amber-400
-    shares_data: '#a78bfa', // violet-400
-    tracks:      '#94a3b8', // slate-400
+    depends_on:  'var(--map-depends-on)', // blue-400
+    calls:       'var(--map-calls)', // emerald-400
+    deploys:     'var(--map-deploys)', // pink-400
+    embeds:      'var(--map-embeds)', // amber-400
+    shares_data: 'var(--map-shares-data)', // violet-400
+    tracks:      'var(--map-tracks)', // slate-400
 };
 
 const SIZE = 360;
@@ -40,12 +40,12 @@ function Graph({ edges, tracked, focus, onFocus }: {
             <defs>
                 {/* Lit from the top left, with a shadow below: depth without a 3D engine. */}
                 <radialGradient id="node-face" cx="35%" cy="30%" r="75%">
-                    <stop offset="0%" stopColor="#475569" />
-                    <stop offset="100%" stopColor="#0f172a" />
+                    <stop offset="0%" style={{ stopColor: 'var(--map-node-from)' }} />
+                    <stop offset="100%" style={{ stopColor: 'var(--map-node-to)' }} />
                 </radialGradient>
                 <radialGradient id="node-face-on" cx="35%" cy="30%" r="75%">
-                    <stop offset="0%" stopColor="#a5b4fc" />
-                    <stop offset="100%" stopColor="#312e81" />
+                    <stop offset="0%" style={{ stopColor: 'var(--map-node-on-from)' }} />
+                    <stop offset="100%" style={{ stopColor: 'var(--map-node-on-to)' }} />
                 </radialGradient>
                 <filter id="node-shadow" x="-50%" y="-50%" width="200%" height="200%">
                     <feDropShadow dx="2" dy="4" stdDeviation="3" floodColor="#000" floodOpacity="0.6" />
@@ -103,7 +103,7 @@ function Graph({ edges, tracked, focus, onFocus }: {
                             strokeWidth={1.5}
                             strokeDasharray={tracked.has(n) ? undefined : '3 2'}
                         />
-                        <rect x={p.x - 35} y={p.y + NODE_R + 2} width={70} height={14} rx={2} fill="rgb(15 23 42)" />
+                        <rect x={p.x - 35} y={p.y + NODE_R + 2} width={70} height={14} rx={2} style={{ fill: 'var(--map-label-bg)' }} />
                         <text x={p.x} y={p.y + NODE_R + 11} textAnchor="middle" className="fill-slate-300 text-[10px]">
                             {short(n)}
                         </text>
@@ -149,7 +149,7 @@ function AddForm({ repos, kinds, onSaved, onCancel }: {
         }
     };
 
-    const field = 'bg-slate-950 border border-white/10 rounded px-2 py-1 text-xs text-slate-200 min-w-0';
+    const field = 'bg-slate-950 border border-tint/10 rounded px-2 py-1 text-xs text-slate-200 min-w-0';
     return (
         <form onSubmit={(e) => void submit(e)} className="rounded-lg border border-indigo-500/30 bg-slate-900/80 p-3 space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
@@ -326,7 +326,7 @@ export function RelationshipMap({ repos }: { repos: PmoRepoSummary[] }): React.J
                 )}
                 {kinds && !adding && (
                     <button type="button" onClick={() => setAdding(true)}
-                        className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded border border-white/10 text-[11px] text-slate-300 hover:border-white/25">
+                        className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded border border-tint/10 text-[11px] text-slate-300 hover:border-tint/25">
                         <Plus className="h-3 w-3" /> Add
                     </button>
                 )}
@@ -349,7 +349,7 @@ export function RelationshipMap({ repos }: { repos: PmoRepoSummary[] }): React.J
             )}
 
             {edges && all.length === 0 && (
-                <p className="text-xs text-slate-500 rounded-lg border border-dashed border-white/10 p-3">
+                <p className="text-xs text-slate-500 rounded-lg border border-dashed border-tint/10 p-3">
                     No relationships yet. Add one to record how one repo actually uses another. Agents can propose
                     edges with evidence through the <code className="text-slate-400">propose_relationship</code> MCP tool,
                     and they show up here for you to confirm.
@@ -358,7 +358,7 @@ export function RelationshipMap({ repos }: { repos: PmoRepoSummary[] }): React.J
 
             {all.length > 0 && (
                 <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,360px)_1fr] gap-3 items-start">
-                    <div className="rounded-xl border border-white/8 bg-slate-900/60 p-2">
+                    <div className="rounded-xl border border-tint/8 bg-slate-900/60 p-2">
                         <Graph edges={all} tracked={tracked} focus={focus} onFocus={setFocus} />
                         {focus && (
                             <RelationshipDetail
@@ -377,7 +377,7 @@ export function RelationshipMap({ repos }: { repos: PmoRepoSummary[] }): React.J
                             <span className="text-slate-500">dashed = proposed / untracked</span>
                         </div>
                     </div>
-                    <div className="rounded-xl border border-white/8 bg-slate-900/60 divide-y divide-white/5">
+                    <div className="rounded-xl border border-tint/8 bg-slate-900/60 divide-y divide-tint/5">
                         {proposed.length > 0 && (
                             <div>
                                 <p className="px-3 pt-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400/80">Needs review</p>

@@ -75,7 +75,7 @@ export function JourneysRollup({ refreshKey }: { refreshKey?: number }) {
                 </div>
             )}
             {state.kind === 'ready' && (
-                <ul className="rounded-xl border border-white/8 bg-slate-900/60 divide-y divide-white/5">
+                <ul className="rounded-xl border border-tint/8 bg-slate-900/60 divide-y divide-tint/5">
                     {repos.map((r) => (
                         <li key={r.full_name} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
                             <span className="font-medium text-slate-200 truncate">{r.name}</span>

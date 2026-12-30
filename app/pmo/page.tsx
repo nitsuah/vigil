@@ -22,7 +22,7 @@ function StageCell({ label, count, color, sub }: {
     sub?: string;
 }): React.JSX.Element {
     return (
-        <div className="flex flex-col items-center gap-1 flex-1 py-4 px-2 sm:px-3 border-r last:border-r-0 border-white/5">
+        <div className="flex flex-col items-center gap-1 flex-1 py-4 px-2 sm:px-3 border-r last:border-r-0 border-tint/5">
             <span className={`text-2xl sm:text-3xl font-black tabular-nums ${color}`}>{count}</span>
             <span className="text-[10px] sm:text-xs font-semibold text-slate-300 uppercase tracking-wider text-center">{label}</span>
             {sub && <span className="text-[9px] sm:text-[10px] text-slate-500 text-center">{sub}</span>}
@@ -106,9 +106,9 @@ export default function PmoDashboard(): React.JSX.Element | null {
         : 0;
 
     return (
-        <div className="min-h-screen bg-slate-950 text-white">
+        <div className="min-h-screen bg-slate-950 text-foreground">
             {/* Top bar */}
-            <header className="sticky top-0 z-10 border-b border-white/8 bg-slate-950/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <header className="sticky top-0 z-10 border-b border-tint/8 bg-slate-950/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                     <Link
                         href="/"
@@ -177,7 +177,7 @@ export default function PmoDashboard(): React.JSX.Element | null {
                                 </span>
                             </div>
 
-                            <div className="rounded-xl border border-white/8 bg-slate-900/60 flex overflow-hidden">
+                            <div className="rounded-xl border border-tint/8 bg-slate-900/60 flex overflow-hidden">
                                 <StageCell label="Planned"     count={portfolio.roadmap_planned}     color="text-slate-300"   sub="not started" />
                                 <StageCell label="In Progress" count={portfolio.roadmap_in_progress} color="text-blue-400"    sub="no PR yet" />
                                 <StageCell label="In Review"   count={portfolio.roadmap_in_review}   color="text-violet-400"  sub="PR open" />
@@ -230,7 +230,7 @@ export default function PmoDashboard(): React.JSX.Element | null {
 
                 {/* Chat side panel */}
                 {chatOpen && portfolio && (
-                    <aside className="w-full sm:w-80 lg:w-96 xl:w-[420px] shrink-0 border-t sm:border-t-0 sm:border-l border-white/8 bg-slate-950/95 flex flex-col h-[60vh] sm:h-auto">
+                    <aside className="w-full sm:w-80 lg:w-96 xl:w-[420px] shrink-0 border-t sm:border-t-0 sm:border-l border-tint/8 bg-slate-950/95 flex flex-col h-[60vh] sm:h-auto">
                         <PmoChat repos={repos} portfolio={portfolio} onClose={() => setChatOpen(false)} />
                     </aside>
                 )}

@@ -46,7 +46,7 @@ export default async function RootLayout({
 
   return (
     <html lang="en" className="dark">
-      <body className={`${inter.className} bg-slate-950 text-white antialiased`}>
+      <body className={`${inter.className} bg-slate-950 text-foreground antialiased`}>
         <SessionProvider session={session}>
           <main className="w-full">{children}</main>
         </SessionProvider>

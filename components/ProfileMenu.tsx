@@ -78,9 +78,9 @@ export function ProfileMenu({ session, onStartTour }: {
             {open && (
                 <div
                     role="menu"
-                    className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-white/10 bg-slate-900/95 p-3 shadow-2xl shadow-black/50 backdrop-blur-md"
+                    className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-tint/10 bg-slate-900/95 p-3 shadow-2xl shadow-black/50 backdrop-blur-md"
                 >
-                    <div className="flex items-center gap-3 pb-3 border-b border-white/10">
+                    <div className="flex items-center gap-3 pb-3 border-b border-tint/10">
                         {session.user?.image && (
                             <Image src={session.user.image} alt="" width={40} height={40} className="rounded-full ring-2 ring-purple-500/50" />
                         )}
@@ -107,7 +107,7 @@ export function ProfileMenu({ session, onStartTour }: {
                         </div>
                     </dl>
 
-                    <div className="flex items-center gap-2 pt-3 border-t border-white/10">
+                    <div className="flex items-center gap-2 pt-3 border-t border-tint/10">
                         {onStartTour && (
                             <button
                                 type="button"

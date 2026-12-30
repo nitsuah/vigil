@@ -77,8 +77,8 @@ function MetricsDashboard(): React.JSX.Element | null {
     const hasData = !!data && data.series.some((r) => r.issuesOpened + r.issuesClosed + r.prsOpened + r.prsMerged > 0);
 
     return (
-        <div className="min-h-screen bg-slate-950 text-white">
-            <header className="sticky top-0 z-10 border-b border-white/8 bg-slate-950/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div className="min-h-screen bg-slate-950 text-foreground">
+            <header className="sticky top-0 z-10 border-b border-tint/8 bg-slate-950/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                     <Link href="/" className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-200 transition-colors shrink-0">
                         <ArrowLeft className="h-4 w-4" />

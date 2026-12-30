@@ -25,7 +25,7 @@ export function ChartFrame({ title, summary, weeks, max, legend, children }: {
     const ticks = [0, 0.5, 1].map((f) => Math.round(top * f * 10) / 10);
     const every = Math.ceil(weeks.length / 6);
     return (
-        <section className="rounded-xl border border-white/8 bg-slate-900/60 p-4 space-y-2">
+        <section className="rounded-xl border border-tint/8 bg-slate-900/60 p-4 space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">{title}</h3>
                 <ul className="flex items-center gap-3 text-[11px] text-slate-400">

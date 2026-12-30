@@ -4,7 +4,7 @@ import { formatMetricValue } from '@/lib/metrics-charts';
 /** This week's numbers per repo. */
 export function RepoBreakdown({ repos }: { repos: RepoWeekly[] }): React.JSX.Element {
     return (
-        <section className="rounded-xl border border-white/8 bg-slate-900/60 overflow-x-auto">
+        <section className="rounded-xl border border-tint/8 bg-slate-900/60 overflow-x-auto">
             <table className="w-full text-sm">
                 <caption className="text-left px-4 pt-3 text-xs font-semibold text-slate-300 uppercase tracking-wider">By repo, this week</caption>
                 <thead>
@@ -17,7 +17,7 @@ export function RepoBreakdown({ repos }: { repos: RepoWeekly[] }): React.JSX.Ele
                 </thead>
                 <tbody>
                     {repos.map((r) => (
-                        <tr key={r.id} className="border-t border-white/5">
+                        <tr key={r.id} className="border-t border-tint/5">
                             <th scope="row" className="text-left px-4 py-2 font-medium text-slate-200 whitespace-nowrap">{r.name}</th>
                             {[r.current.issuesOpened, r.current.issuesClosed, r.current.prsMerged].map((v, i) => (
                                 <td key={i} className="text-right px-3 py-2 tabular-nums text-slate-300">{v}</td>

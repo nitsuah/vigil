@@ -15,7 +15,7 @@ export function MetricsFilters({ value, available, onChange }: {
     const toggleRepo = (full: string) =>
         onChange((v) => ({ ...v, repos: v.repos.includes(full) ? v.repos.filter((r) => r !== full) : [...v.repos, full] }));
     return (
-        <form className="rounded-xl border border-white/8 bg-slate-900/60 p-4 space-y-3" aria-label="Metrics filters" onSubmit={(e) => e.preventDefault()}>
+        <form className="rounded-xl border border-tint/8 bg-slate-900/60 p-4 space-y-3" aria-label="Metrics filters" onSubmit={(e) => e.preventDefault()}>
             <fieldset className="flex items-center gap-2 flex-wrap">
                 <legend className="sr-only">Range</legend>
                 <label htmlFor="metrics-weeks" className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Range</label>

@@ -1,12 +1,43 @@
 @import "tailwindcss";
 
+/* Theme tokens. The palette classes (bg-slate-900, text-red-400, ...) already
+   compile to CSS variables; these cover what a palette swap cannot: white used
+   on a surface rather than on a solid button, and literal colours. */
+@theme {
+  --color-foreground: #fff; /* text on a surface */
+  --color-tint: #fff;       /* hairline borders and dividers, used with an alpha */
+}
+
+:root {
+  --app-bg: rgb(2 6 23);
+  --app-text: rgb(241 245 249);
+  --app-border: rgb(30 41 59);
+  --app-border-hover: rgb(51 65 85);
+  --glass-bg: rgb(15 23 42 / 0.5);
+  --glass-hover-bg: rgb(30 41 59 / 0.5);
+  --raised-bg: linear-gradient(135deg,#1e293b,#0f172a 40%,#1e293b);
+  --raised-hover-bg: linear-gradient(135deg,#1e293b,#1e1b4b 45%,#1e293b);
+  --header-bg: linear-gradient(110deg,#050507,#0d0620 38%,#1a0b36 62%,#07040e 88%);
+  --map-node-from: #475569;
+  --map-node-to: #0f172a;
+  --map-node-on-from: #a5b4fc;
+  --map-node-on-to: #312e81;
+  --map-label-bg: rgb(15 23 42);
+  --map-depends-on: #60a5fa;
+  --map-calls: #34d399;
+  --map-deploys: #f472b6;
+  --map-embeds: #fbbf24;
+  --map-shares-data: #a78bfa;
+  --map-tracks: #94a3b8;
+}
+
 * {
-  border-color: rgb(30 41 59);
+  border-color: var(--app-border);
 }
 
 body {
-  background-color: rgb(2 6 23);
-  color: rgb(241 245 249);
+  background-color: var(--app-bg);
+  color: var(--app-text);
 }
 
 /* Fancy header embellishments */
@@ -91,7 +122,7 @@ body {
 /* Darker purple/black variant to replace the brighter animated gradient */
 .header-dark {
   position: relative;
-  background: linear-gradient(110deg,#050507,#0d0620 38%,#1a0b36 62%,#07040e 88%);
+  background: var(--header-bg);
   /* Subtle multi-layer depth using radial glows */
   background-blend-mode: normal;
 }
@@ -133,12 +164,12 @@ body {
 
 .btn-raised {
   @apply relative inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition;
-  background: linear-gradient(135deg,#1e293b,#0f172a 40%,#1e293b);
+  background: var(--raised-bg);
   box-shadow: 0 4px 12px -2px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05);
 }
 .btn-raised:hover {
   box-shadow: 0 6px 18px -4px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08);
-  background: linear-gradient(135deg,#1e293b,#1e1b4b 45%,#1e293b);
+  background: var(--raised-hover-bg);
 }
 .btn-primary-gradient {
   background: linear-gradient(90deg,#6366f1,#7e22ce,#6366f1);
@@ -154,9 +185,9 @@ body {
 .btn-danger:hover { filter: brightness(1.15); }
 
 .glass {
-  background-color: rgb(15 23 42 / 0.5);
+  background-color: var(--glass-bg);
   backdrop-filter: blur(8px);
-  border: 1px solid rgb(30 41 59);
+  border: 1px solid var(--app-border);
 }
 
 .glass-hover {
@@ -164,8 +195,8 @@ body {
 }
 
 .glass-hover:hover {
-  background-color: rgb(30 41 59 / 0.5);
-  border-color: rgb(51 65 85);
+  background-color: var(--glass-hover-bg);
+  border-color: var(--app-border-hover);
 }
 /* Repo chat bubbles: tighten MarkdownPreview spacing inside a message. */
 .chat-markdown :first-child { margin-top: 0; }
