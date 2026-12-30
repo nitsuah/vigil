@@ -14,7 +14,8 @@ export function useRepoSync(
   const syncQueue = useRef(createKeyedSerialQueue());
   const [generatingSummary, setGeneratingSummary] = useState<string | null>(null);
 
-  const handleGenerateSummary = async (repoName: string) => {
+  // quiet: an automatic refresh nobody asked for doesn't report failures.
+  const handleGenerateSummary = async (repoName: string, quiet = false) => {
     try {
       setGeneratingSummary(repoName);
       const res = await fetch(`/api/repos/${repoName}/generate-summary`, { method: 'POST' });
@@ -26,11 +27,11 @@ export function useRepoSync(
         setToastMessage(`AI summary generated for ${repoName}.`);
       } else {
         const err = await res.json();
-        setToastMessage(`Failed to generate summary: ${err.error}`);
+        if (!quiet) setToastMessage(`Failed to generate summary: ${err.error}`);
       }
     } catch (error) {
       console.error('Failed to generate summary:', error);
-      setToastMessage('Failed to generate summary');
+      if (!quiet) setToastMessage('Failed to generate summary');
     } finally {
       setGeneratingSummary(null);
     }

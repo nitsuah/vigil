@@ -86,7 +86,7 @@ interface ExpandableRowProps {
   onSyncSingleRepo?: () => void;
   syncingRepo?: string | null;
   repoNameForSync?: string;
-  onGenerateSummary?: () => void;
+  onGenerateSummary?: (automatic?: boolean) => void;
   generatingSummary?: boolean;
   securityConfig?: SecurityConfig;
   /** Signed-out view: show a sign-in note instead of Best Practices and Security. */

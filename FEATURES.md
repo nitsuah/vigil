@@ -57,7 +57,7 @@ Status guide: features listed here are shipped unless explicitly marked as plann
 
 ### 🤖 AI-Powered Features
 
-- **AI Summaries**: Google Gemini (default: `gemini-2.5-flash`) powered repository summaries
+- **AI Summaries**: Google Gemini (default: `gemini-2.5-flash`) powered repository summaries; a stale or cut-off one is regenerated once when a signed-in user opens the repo
 - **Multi-Provider AI Failover**: Automatic failover across Gemini, OpenAI (GPT-4), and Anthropic (Claude) for high availability
 - **AI Health Endpoint**: `/api/health` monitors all AI providers, auto-discovers available Gemini models when primary model fails
 - **Runtime Model Auto-Discovery**: When Gemini model fails, automatically discovers, tests, and switches to working model (no manual intervention)

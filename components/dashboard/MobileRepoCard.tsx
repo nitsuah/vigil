@@ -48,7 +48,7 @@ interface MobileRepoCardProps {
   onFixAllStandards: () => void;
   onFixPractice: (practiceType: string) => void;
   onFixAllPractices: () => void;
-  onGenerateSummary: () => void;
+  onGenerateSummary: (automatic?: boolean) => void;
   onSyncSingleRepo: () => void;
   onUnhide?: () => void;
   onDelete?: () => void;
