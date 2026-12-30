@@ -11,7 +11,7 @@ on:
   pull_request:
     branches: [main]
     # UI changes are here so a restyle updates its baselines in the same PR,
-      # instead of failing the next nightly (#335, #336).
+    # instead of failing the next nightly (#335, #336).
     paths:
       - 'app/**'
       - 'components/**'
