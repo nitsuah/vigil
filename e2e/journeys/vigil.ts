@@ -27,7 +27,6 @@ export const test = base.extend<{ demo: void }>({
     { auto: true },
   ],
 });
-test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
 
 export { expect, step, signedInContext };
 
