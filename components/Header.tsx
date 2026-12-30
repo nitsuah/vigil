@@ -142,7 +142,7 @@ export default function Header(props: HeaderProps = {}) {
                                         <button
                                             type="submit"
                                             disabled={addingRepo || !addRepoUrl?.trim()}
-                                            className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed text-white rounded text-xs font-medium transition-all flex items-center gap-1.5 min-w-[60px] justify-center"
+                                            className="px-2.5 py-1 bg-emerald-700 hover:brightness-90 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed text-white rounded text-xs font-medium transition-all flex items-center gap-1.5 min-w-[60px] justify-center"
                                         >
                                             {addingRepo ? (
                                                 <>
@@ -487,7 +487,7 @@ export default function Header(props: HeaderProps = {}) {
                         <button
                             type="submit"
                             disabled={addingRepo || !addRepoUrl?.trim()}
-                            className="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-lg text-sm font-medium"
+                            className="px-3 py-2 bg-emerald-700 hover:brightness-90 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-lg text-sm font-medium"
                         >
                             {addingRepo ? 'Adding…' : 'Add'}
                         </button>

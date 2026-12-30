@@ -215,6 +215,11 @@
 :root[data-theme='light'] .header-dark:before,
 :root[data-theme='light'] .header-glow:before { display: none; }
 
+/* .btn-raised:hover would swap the gradient for a pale fill under white text. */
+:root[data-theme='light'] .btn-primary-gradient:hover {
+  background: linear-gradient(90deg,#4f46e5,#6b21a8,#4f46e5);
+}
+
 :root[data-theme='light'] .gradient-text {
   background-image: linear-gradient(90deg,#7e22ce,#6d28d9,#4338ca,#7e22ce);
   -webkit-background-clip: text;

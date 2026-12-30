@@ -216,7 +216,7 @@ export function PRPreviewModal({
                   <button
                     onClick={handleAIGenerate}
                     disabled={generatingAI}
-                    className="px-3 py-1 bg-purple-600 hover:bg-purple-700 disabled:bg-purple-800 disabled:cursor-not-allowed text-white rounded text-xs font-medium transition-colors flex items-center gap-1.5"
+                    className="px-3 py-1 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded text-xs font-medium transition-colors flex items-center gap-1.5"
                     title="Use AI to enrich this template with repo-specific details"
                   >
                     {generatingAI ? (
@@ -235,7 +235,7 @@ export function PRPreviewModal({
                     onClick={() => setDiffView(!diffView)}
                     className={`px-2 py-1 ${
                       diffView
-                        ? 'bg-green-700 hover:bg-green-800 text-white'
+                        ? 'bg-green-700 hover:brightness-90 text-white'
                         : 'bg-slate-700 hover:bg-slate-600 text-slate-200'
                     } rounded text-xs font-medium transition-colors`}
                     title="View changes compared to original template"
