@@ -110,6 +110,7 @@ _None open. The rate-limiter identity item is under Done._
   - Priority: P3
   - Context: theme preferences are still not user-configurable.
   - Acceptance Criteria: the UI supports a persistent theme toggle.
+  - 2026-12-30: colour tokens in place with no visual change; the light theme and toggle follow (#763).
 
 - [ ] **[2027-Q1]** Add technical-debt trending (velocity scoring + trending shipped in PRs #200/#204).
   - Priority: P3

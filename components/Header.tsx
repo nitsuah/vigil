@@ -93,7 +93,7 @@ export default function Header(props: HeaderProps = {}) {
     if (status === "loading") return null;
 
     return (
-        <header className="header-dark relative flex flex-col py-2 px-4 md:px-6 text-white shadow-lg border-b border-white/10">
+        <header className="header-dark relative flex flex-col py-2 px-4 md:px-6 text-foreground shadow-lg border-b border-tint/10">
         {/* Main row */}
         <div className="flex items-center justify-between w-full">
             {/* Left Cluster */}

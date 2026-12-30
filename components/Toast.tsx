@@ -17,7 +17,7 @@ export const Toast = ({ message, onClose, raised = false }: { message: string; o
     return (
         <div
             role="status"
-            className={`fixed right-4 max-w-md bg-slate-800 text-white px-4 py-2 rounded shadow-lg z-50 transition-[bottom] duration-200 ${raised ? 'bottom-44' : 'bottom-4'}`}
+            className={`fixed right-4 max-w-md bg-slate-800 text-foreground px-4 py-2 rounded shadow-lg z-50 transition-[bottom] duration-200 ${raised ? 'bottom-44' : 'bottom-4'}`}
         >
             {message}
         </div>

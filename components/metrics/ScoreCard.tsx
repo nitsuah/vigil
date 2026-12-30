@@ -18,7 +18,7 @@ export function ScoreCard({ scorecard }: { scorecard: WeeklyScorecard }): React.
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {scorecard.metrics.map((m) => (
-                    <div key={m.key} data-metric={m.key} className="rounded-xl border border-white/8 bg-slate-900/60 p-3 sm:p-4">
+                    <div key={m.key} data-metric={m.key} className="rounded-xl border border-tint/8 bg-slate-900/60 p-3 sm:p-4">
                         <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{m.label}</div>
                         <div className="mt-1 text-2xl sm:text-3xl font-black tabular-nums text-slate-100">{formatMetricValue(m.current, m.unit)}</div>
                         <div className="mt-1 flex items-baseline gap-2 text-xs">
