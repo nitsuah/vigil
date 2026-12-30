@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeToggle } from './ThemeToggle';
-import { THEME_KEY, THEME_SCRIPT } from '@/lib/theme';
+import { setTheme, THEME_KEY, THEME_SCRIPT } from '@/lib/theme';
 
 function systemPrefers(light: boolean) {
     vi.stubGlobal('matchMedia', () => ({ matches: light, addEventListener: () => {} }));
@@ -13,6 +13,7 @@ describe('theme', () => {
     beforeEach(() => {
         localStorage.clear();
         delete document.documentElement.dataset.theme;
+        delete document.documentElement.dataset.themeChoice;
     });
     afterEach(() => {
         cleanup();
@@ -45,5 +46,19 @@ describe('theme', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Switch to dark theme' }));
         expect(document.documentElement.dataset.theme).toBe('dark');
         expect(localStorage.getItem(THEME_KEY)).toBe('dark');
+    });
+
+    it('keeps the choice through a system change when storage refuses it', () => {
+        const listeners: Array<() => void> = [];
+        const system = { matches: false, addEventListener: (_: string, fn: () => void) => listeners.push(fn) };
+        vi.stubGlobal('matchMedia', () => system);
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new Error('blocked');
+        });
+        load();
+        setTheme('light');
+        listeners.forEach((fn) => fn());
+        expect(document.documentElement.dataset.theme).toBe('light');
+        vi.restoreAllMocks();
     });
 });

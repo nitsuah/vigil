@@ -261,7 +261,7 @@ export function PmoChat({
                         <Send className="h-3.5 w-3.5 text-white" />
                     </button>
                 </div>
-                <p className="text-[10px] text-slate-700 mt-1.5">Enter to send · Shift+Enter for newline</p>
+                <p className="text-[10px] text-slate-500 mt-1.5">Enter to send · Shift+Enter for newline</p>
             </div>
         </div>
     );

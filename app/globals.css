@@ -233,6 +233,8 @@
   :where(:root[data-theme='dark']) .text-slate-600 { color: #7b8aa3; }
   :where(:root[data-theme='light']) .text-slate-500,
   :where(:root[data-theme='light']) .text-slate-600 { color: #526077; }
+  /* slate-600 is a mid grey in light: too dark a hover under dark labels. */
+  :root[data-theme='light'] .hover\:bg-slate-600:hover { background-color: var(--color-slate-700); }
 }
 
 * {

@@ -106,12 +106,6 @@ _None open. The rate-limiter identity item is under Done._
   - Partial 2026-10-28 (#345): scoped least-privilege keys via `MCP_SCOPED_KEYS` shipped (per-tool scopes, ACL matrix in docs/MCP.md); per-user identity and revocation remain.
   - Acceptance Criteria: `api_tokens` table storing only a hash, with `user_id`, `name`, `created_at`, `last_used_at`, `revoked_at`; tokens resolve to the owning user's `getAccessibleRepoIds` scope rather than full portfolio; a small Settings panel to create (shown once), list, and revoke; the shared `MCP_API_KEY` keeps working as the admin key.
 
-- [x] Add a dark and light mode toggle.
-  - Priority: P3
-  - Context: theme preferences are still not user-configurable.
-  - Acceptance Criteria: the UI supports a persistent theme toggle.
-  - Done 2026-12-30: light theme and header toggle; follows the system until a choice is saved (`vigil-theme`); muted text and solid buttons meet AA in both (#763).
-
 - [ ] **[2027-Q1]** Add technical-debt trending (velocity scoring + trending shipped in PRs #200/#204).
   - Priority: P3
   - Context: commit frequency and PR merge time are captured but not yet trended over time.
@@ -125,6 +119,7 @@ _None open. The rate-limiter identity item is under Done._
 
 ## Done
 
+- [x] Done 2026-12-30: dark and light theme with a toggle in the headers and Settings (#763). See FEATURES.
 - [x] Zombie-branch detection with bulk delete and hidden-repo cleanup. Done 2026-12-29: see FEATURES.md.
       _Condensed, one line per item. Full detail lives in FEATURES.md and CHANGELOG.md. The section must stay, because vigil's own TASKS parser expects Done / In Progress / Todo._
 
