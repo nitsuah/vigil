@@ -80,15 +80,18 @@ export const motorPoolBridge: AgentRuntimeBridge = {
                 priority: task.priority,
                 meta: task.meta ?? {},
             });
-            if (sessionRes.status === 400 || sessionRes.status === 422) {
+            if ([400, 413, 422].includes(sessionRes.status)) {
                 throw new DispatchError(`The agent runtime rejected the task (${sessionRes.status})`);
             }
             if (!sessionRes.ok) throw new RuntimeUnavailableError(`The agent runtime answered ${sessionRes.status}`);
 
-            const session: { id?: unknown; session?: { id?: unknown } } = await sessionRes.json();
+            const session = (await sessionRes.json().catch(() => null)) as
+                | { id?: unknown; session?: { id?: unknown } }
+                | null;
             const rawSessionId = session?.session?.id ?? session?.id;
             sessionId = typeof rawSessionId === 'string' && rawSessionId.trim() ? rawSessionId.trim() : null;
-            if (!sessionId) throw new RuntimeUnavailableError('The agent runtime returned no session id');
+            // It said yes, so a session may exist: asking again could make another.
+            if (!sessionId) throw new DispatchError('The agent runtime accepted the task but returned no session id');
 
             const messageRes = await post(`/api/sessions/${encodeURIComponent(sessionId)}/message`, {
                 message: JSON.stringify({ type: task.type, payload: task.payload }),

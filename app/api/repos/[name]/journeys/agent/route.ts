@@ -43,7 +43,7 @@ export async function POST(
         if (mode === 'fix' && !(Number.isSafeInteger(issue) && (issue as number) > 0)) {
             return NextResponse.json({ error: 'fix needs the issue number' }, { status: 400 });
         }
-        const feature = mode === 'adopt' && body.feature ? body.feature : undefined;
+        const feature = mode === 'adopt' ? body.feature : undefined;
         if (feature !== undefined && !(typeof feature === 'string' && isFeatureId(feature))) {
             return NextResponse.json({ error: 'feature must be a feature id (letters, digits, hyphens)' }, { status: 400 });
         }

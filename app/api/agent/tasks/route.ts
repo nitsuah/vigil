@@ -170,6 +170,9 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    // Looking at the queue retries what is waiting, however it is looked at.
+    drainAfterResponse(who.userId);
+
     const taskId = params.get('id');
     if (taskId) {
       const task = await getTask(who.userId, taskId);
@@ -178,9 +181,6 @@ export async function GET(req: NextRequest) {
     }
 
     const tasks = await listTasks(who.userId, params.get('repo'));
-    // Looking at the queue retries what is waiting.
-    if (tasks.some((t) => t.status === 'queued' || t.status === 'in_progress')) drainAfterResponse(who.userId);
-
     const summary = tasks.reduce(
       (acc, task) => {
         acc.total += 1;

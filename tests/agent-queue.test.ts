@@ -1,7 +1,7 @@
 /** lib/agent-queue.ts: what a drain does with each dispatch outcome. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { DispatchError, motorPoolBridge, RuntimeUnavailableError } from '@/lib/agent-bridge';
-import { drainQueue, enqueueTask, MAX_QUEUED_PER_USER, QueueFullError } from '@/lib/agent-queue';
+import { DRAIN_BUDGET_MS, drainQueue, enqueueTask, QueueFullError } from '@/lib/agent-queue';
 
 /** Every statement and its values; `rows` answers by the first matching fragment. */
 let calls: { sql: string; values: unknown[] }[] = [];
@@ -11,6 +11,7 @@ const db = (strings: TemplateStringsArray, ...values: unknown[]) => {
     calls.push({ sql, values });
     return Promise.resolve(rows.find(([fragment]) => sql.includes(fragment))?.[1] ?? []);
 };
+db.transaction = (queries: Promise<unknown>[]) => Promise.all(queries);
 vi.mock('@/lib/db', () => ({
     getNeonClient: () => db,
     ensureSchema: vi.fn(),
@@ -40,10 +41,29 @@ describe('drainQueue', () => {
     });
     afterEach(() => vi.unstubAllEnvs());
 
-    it('does nothing without a runtime: tasks stay queued', async () => {
+    it('claims nothing without a runtime: tasks stay queued', async () => {
         vi.stubEnv('MOTOR_POOL_URL', '');
         await drainQueue('7');
-        expect(calls).toEqual([]);
+        expect(calls.some((c) => c.sql.includes("SET status = 'in_progress'"))).toBe(false);
+        expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('fails interrupted sends and writes their receipts, even without a runtime', async () => {
+        vi.stubEnv('MOTOR_POOL_URL', '');
+        rows = [["SET status = 'failed'", [{ ...row, status: 'failed' }]]];
+        await drainQueue('7');
+        expect(receipt()).toBeTruthy();
+    });
+
+    it('claims no further task once the drain budget is spent', async () => {
+        vi.useFakeTimers();
+        dispatch.mockImplementation(async () => {
+            vi.advanceTimersByTime(DRAIN_BUDGET_MS);
+            return { motorPoolSessionId: 's1' };
+        });
+        await drainQueue('7');
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        vi.useRealTimers();
     });
 
     it('marks a delivered task dispatched and writes its receipt', async () => {
@@ -77,8 +97,8 @@ describe('drainQueue', () => {
 describe('enqueueTask', () => {
     it('refuses once too many tasks are waiting', async () => {
         calls = [];
-        rows = [['SELECT COUNT', [{ count: MAX_QUEUED_PER_USER }]]];
+        rows = [];
         await expect(enqueueTask({ type: 'a', payload: {}, priority: 'normal', userId: '7' })).rejects.toBeInstanceOf(QueueFullError);
-        expect(calls.some((c) => c.sql.includes('INSERT'))).toBe(false);
+        expect(calls[0].sql).toContain('pg_advisory_xact_lock');
     });
 });

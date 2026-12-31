@@ -49,14 +49,21 @@ describe('motorPoolBridge.dispatch', () => {
         ['cannot be reached', () => Promise.reject(new Error('ECONNREFUSED'))],
         ['answers 503', () => Promise.resolve(reply({}, 503))],
         ['is not an agent runtime (404)', () => Promise.resolve(reply({}, 404))],
-        ['returns no session id', () => Promise.resolve(reply({}))],
     ])('leaves the task retryable when the runtime %s', async (_name, respond) => {
         vi.mocked(fetch).mockImplementationOnce(respond);
         await expect(motorPoolBridge.dispatch(task)).rejects.toBeInstanceOf(RuntimeUnavailableError);
     });
 
-    it('fails a task the runtime rejects', async () => {
-        vi.mocked(fetch).mockResolvedValueOnce(reply({}, 400));
+    it.each([400, 413, 422])('fails a task the runtime rejects with %i', async (status) => {
+        vi.mocked(fetch).mockResolvedValueOnce(reply({}, status));
+        await expect(motorPoolBridge.dispatch(task)).rejects.toBeInstanceOf(DispatchError);
+    });
+
+    it.each([
+        ['has no session id', () => Promise.resolve(reply({}, 201))],
+        ['is unreadable', () => Promise.resolve({ ok: true, status: 200, json: () => Promise.reject(new Error('html')) } as unknown as Response)],
+    ])('never retries when a successful creation reply %s', async (_name, respond) => {
+        vi.mocked(fetch).mockImplementationOnce(respond);
         await expect(motorPoolBridge.dispatch(task)).rejects.toBeInstanceOf(DispatchError);
     });
 

@@ -78,6 +78,9 @@ export function JourneysAgentRuns({ repoName, fullName }: { repoName: string; fu
         );
     };
 
+    // Every waiting run stays listed, so it can be cancelled; only history is cut.
+    const shown = tasks.filter((task, index) => task.status === 'queued' || index < SHOWN);
+
     return (
         <div className="pt-2 mt-1 border-t border-slate-600/30 space-y-1.5">
             <p className="text-xs text-slate-400">Agent runs</p>
@@ -103,7 +106,7 @@ export function JourneysAgentRuns({ repoName, fullName }: { repoName: string; fu
             {message && <p className="text-xs text-red-300" role="alert">{message}</p>}
             {tasks.length > 0 && (
                 <ul className="space-y-1">
-                    {tasks.slice(0, SHOWN).map((task) => (
+                    {shown.map((task) => (
                         <li key={task.id} className="text-xs">
                             <span className="flex items-center justify-between gap-2">
                                 <span className="text-slate-200">{describe(task)}</span>
@@ -129,7 +132,7 @@ export function JourneysAgentRuns({ repoName, fullName }: { repoName: string; fu
                     ))}
                 </ul>
             )}
-            {tasks.some((t) => t.status === 'queued') && (
+            {tasks.some((t) => t.status === 'queued' || t.status === 'in_progress') && (
                 <button type="button" disabled={busy} onClick={() => void send(
                     () => fetch(`/api/agent/tasks?repo=${encodeURIComponent(fullName)}`),
                     'Could not retry.'

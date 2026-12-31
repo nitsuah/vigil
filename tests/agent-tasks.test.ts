@@ -94,6 +94,13 @@ describe('/api/agent/tasks', () => {
         expect(queue.drainQueue).toHaveBeenCalledWith('7');
     });
 
+    it('retries waiting tasks on any read, whatever the response shows', async () => {
+        vi.mocked(queue.listTasks).mockResolvedValue([]);
+        await GET(request('GET'));
+        await GET(request('GET', '?id=t1'));
+        expect(queue.drainQueue).toHaveBeenCalledTimes(2);
+    });
+
     it('returns one task only when it is the caller’s', async () => {
         vi.mocked(queue.getTask).mockResolvedValueOnce(null);
         expect((await GET(request('GET', '?id=t1'))).status).toBe(404);

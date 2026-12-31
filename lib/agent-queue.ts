@@ -33,8 +33,13 @@ export interface AgentTask {
 
 /** Most tasks one user can have waiting at once. */
 export const MAX_QUEUED_PER_USER = 50;
-/** Most tasks one drain sends, so a request's after() stays short. */
+/** Most tasks one drain sends. */
 const DRAIN_BATCH = 5;
+/**
+ * after() work gets about 30s on Workers, and one dispatch can take 10s: no
+ * task is claimed once it may not finish, since a cut-off claim is failed.
+ */
+export const DRAIN_BUDGET_MS = 15_000;
 
 export class QueueFullError extends Error {}
 
@@ -75,21 +80,25 @@ export async function enqueueTask(input: {
     email?: string | null;
 }): Promise<AgentTask> {
     const db = await database();
-    const [{ count }] = await db`
-        SELECT COUNT(*)::int AS count FROM agent_tasks
-        WHERE submitted_by_id = ${input.userId} AND status = 'queued'
-    `;
-    if (Number(count) >= MAX_QUEUED_PER_USER) {
+    // The lock serialises one user's submissions, so the limit holds. The
+    // count is a later statement: it sees whatever the lock waited for.
+    const [, rows] = await db.transaction([
+        db`SELECT pg_advisory_xact_lock(hashtext(${`agent_tasks:${input.userId}`}))`,
+        db`
+            INSERT INTO agent_tasks (id, type, priority, payload, meta, submitted_by_id, submitted_by_email)
+            SELECT
+                ${randomUUID()}, ${input.type}, ${input.priority}, ${JSON.stringify(input.payload)}::jsonb,
+                ${input.meta ? JSON.stringify(input.meta) : null}::jsonb, ${input.userId}, ${input.email ?? null}
+            WHERE (
+                SELECT COUNT(*) FROM agent_tasks WHERE submitted_by_id = ${input.userId} AND status = 'queued'
+            ) < ${MAX_QUEUED_PER_USER}
+            RETURNING *
+        `,
+    ]);
+    const row = (rows as Record<string, unknown>[])[0];
+    if (!row) {
         throw new QueueFullError(`You already have ${MAX_QUEUED_PER_USER} tasks waiting; cancel some first`);
     }
-    const [row] = await db`
-        INSERT INTO agent_tasks (id, type, priority, payload, meta, submitted_by_id, submitted_by_email)
-        VALUES (
-            ${randomUUID()}, ${input.type}, ${input.priority}, ${JSON.stringify(input.payload)}::jsonb,
-            ${input.meta ? JSON.stringify(input.meta) : null}::jsonb, ${input.userId}, ${input.email ?? null}
-        )
-        RETURNING *
-    `;
     return toTask(row);
 }
 
@@ -154,17 +163,21 @@ async function writeReceipt(db: ReturnType<typeof getNeonClient>, userId: string
  * first. Stops at the first sign that no runtime is reachable.
  */
 export async function drainQueue(userId: string): Promise<void> {
-    if (!runtimeConfigured()) return;
+    const started = Date.now();
     const db = await database();
 
     // An instance that died mid-send leaves the task claimed. It may have been
     // delivered, so it is failed rather than sent twice.
-    await db`
+    const interrupted = await db`
         UPDATE agent_tasks
         SET status = 'failed', error = 'Interrupted while sending; it may or may not have reached the runtime',
             completed_at = NOW(), updated_at = NOW()
         WHERE submitted_by_id = ${userId} AND status = 'in_progress' AND updated_at < NOW() - INTERVAL '5 minutes'
+        RETURNING *
     `;
+    for (const row of interrupted) await writeReceipt(db, userId, row);
+
+    if (!runtimeConfigured()) return;
 
     const waiting = await db`
         SELECT id FROM agent_tasks WHERE submitted_by_id = ${userId} AND status = 'queued'
@@ -173,6 +186,7 @@ export async function drainQueue(userId: string): Promise<void> {
     `;
 
     for (const { id } of waiting) {
+        if (Date.now() - started >= DRAIN_BUDGET_MS) return;
         // The claim: of two concurrent drains, only one gets the row back.
         const [claimed] = await db`
             UPDATE agent_tasks SET status = 'in_progress', started_at = NOW(), updated_at = NOW()
