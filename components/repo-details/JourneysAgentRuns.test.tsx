@@ -35,9 +35,11 @@ describe('JourneysAgentRuns', () => {
 
     it('lists every waiting run past the history limit, and can refresh a sending one', async () => {
         const runs = Array.from({ length: 7 }, (_, i) => ({ ...queued, id: `t${i}` }));
-        stubFetch(runs, false);
+        const done = Array.from({ length: 6 }, (_, i) => ({ ...queued, id: `d${i}`, status: 'cancelled' }));
+        stubFetch([...runs, ...done], false);
         render(<JourneysAgentRuns repoName="r" fullName="o/r" />);
         await waitFor(() => expect(screen.getAllByText('Cancel')).toHaveLength(7));
+        expect(screen.getAllByText('Cancelled')).toHaveLength(5);
         cleanup();
         stubFetch([{ ...queued, status: 'in_progress' }], true);
         render(<JourneysAgentRuns repoName="r" fullName="o/r" />);

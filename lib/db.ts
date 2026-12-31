@@ -55,12 +55,16 @@ export function wrapMigration(statement: string, version: string): string {
 // requirement here).
 export const NEON_QUERY_TIMEOUT_MS = 10_000;
 
-export async function withQueryTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+export async function withQueryTimeout<T>(
+    promise: Promise<T>,
+    label: string,
+    ms: number = NEON_QUERY_TIMEOUT_MS,
+): Promise<T> {
     let timer: ReturnType<typeof setTimeout>;
     const timeout = new Promise<never>((_, reject) => {
         timer = setTimeout(
-            () => reject(new Error(`${label} timed out after ${NEON_QUERY_TIMEOUT_MS}ms`)),
-            NEON_QUERY_TIMEOUT_MS,
+            () => reject(new Error(`${label} timed out after ${ms}ms`)),
+            ms,
         );
     });
 

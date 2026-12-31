@@ -8,13 +8,15 @@ Defines the contract for authenticated agent task submission, queueing, executio
 
 Tasks are stored in the `agent_tasks` table. Vigil never runs a task itself; it delivers it to the agent runtime named by `MOTOR_POOL_URL`.
 
-| Status        | Meaning                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------ |
-| `queued`      | Waiting. Stays here while no runtime is configured or reachable.                                       |
-| `in_progress` | Being sent.                                                                                            |
-| `dispatched`  | The runtime accepted it. Vigil does not learn the outcome of the run.                                  |
-| `failed`      | The runtime rejected it, or delivery could not be confirmed. Not retried, so work is never sent twice. |
-| `cancelled`   | Cancelled while still queued.                                                                          |
+| Status        | Meaning                                                                                                           |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `queued`      | Waiting. Stays here while no runtime is configured or reachable.                                                  |
+| `in_progress` | Being sent.                                                                                                       |
+| `dispatched`  | The runtime accepted it. Vigil does not learn the outcome of the run.                                             |
+| `failed`      | The runtime rejected it, or it may or may not have reached the runtime. Not retried, so work is never sent twice. |
+| `cancelled`   | Cancelled while still queued.                                                                                     |
+
+A task goes back to the queue only when nothing can have arrived: no runtime configured, DNS failure, connection refused, or a 429 or 503 answer.
 
 Waiting tasks are sent after a task is submitted and after the queue is read. A user can have 50 waiting at once.
 
@@ -25,7 +27,7 @@ Waiting tasks are sent after a task is submitted and after the queue is read. A 
 - **GET /api/agent/tasks?id=<taskId>**
   - Retrieve one task by id.
 - **GET /api/agent/tasks** (optional `?repo=owner/name`)
-  - The caller's newest tasks plus status counts.
+  - Up to 100 of the caller's tasks, waiting ones first then newest, plus status counts.
 - **GET /api/agent/tasks?receipts=true**
   - Records of tasks that left the queue.
 - **DELETE /api/agent/tasks?id=<taskId>**

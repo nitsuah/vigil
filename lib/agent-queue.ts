@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import {
     DispatchError,
+    DEFAULT_DISPATCH_TIMEOUT_MS,
     getMotorPoolBaseUrl,
     motorPoolBridge,
     type AgentTaskRecord,
@@ -35,11 +36,15 @@ export interface AgentTask {
 export const MAX_QUEUED_PER_USER = 50;
 /** Most tasks one drain sends. */
 const DRAIN_BATCH = 5;
+/** after() work gets about 30s on Workers; a drain aims to end inside this. */
+const DRAIN_DEADLINE_MS = 28_000;
+/** Cap on each query a drain makes per task. */
+const DRAIN_QUERY_MS = 3_000;
 /**
- * after() work gets about 30s on Workers, and one dispatch can take 10s: no
- * task is claimed once it may not finish, since a cut-off claim is failed.
+ * No task is claimed after this much of a drain: its claim, dispatch, status
+ * update and receipt might not finish, and a cut-off claim is failed.
  */
-export const DRAIN_BUDGET_MS = 15_000;
+export const DRAIN_BUDGET_MS = DRAIN_DEADLINE_MS - DEFAULT_DISPATCH_TIMEOUT_MS - 3 * DRAIN_QUERY_MS;
 
 export class QueueFullError extends Error {}
 
@@ -108,13 +113,16 @@ export async function getTask(userId: string, id: string): Promise<AgentTask | n
     return row ? toTask(row) : null;
 }
 
-/** The caller's newest tasks, optionally only those for one repository. */
+/**
+ * The caller's tasks, optionally only those for one repository: every waiting
+ * one (they are fewer than the limit), then the newest of the rest.
+ */
 export async function listTasks(userId: string, repo: string | null = null): Promise<AgentTask[]> {
     const db = await database();
     const rows = await db`
         SELECT * FROM agent_tasks
         WHERE submitted_by_id = ${userId} AND (${repo}::text IS NULL OR payload->>'repo' = ${repo})
-        ORDER BY created_at DESC
+        ORDER BY (status = 'queued') DESC, created_at DESC
         LIMIT 100
     `;
     return rows.map(toTask);
@@ -151,7 +159,8 @@ async function writeReceipt(db: ReturnType<typeof getNeonClient>, userId: string
                     ${task.createdAt}, ${task.createdAt}, ${task.startedAt}, ${task.completedAt}
                 )
             `,
-            'receipt insert'
+            'receipt insert',
+            DRAIN_QUERY_MS
         );
     } catch (error) {
         logger.warn(`[agent-queue] Failed to write the receipt for task ${task.id}:`, error);
@@ -175,7 +184,7 @@ export async function drainQueue(userId: string): Promise<void> {
         WHERE submitted_by_id = ${userId} AND status = 'in_progress' AND updated_at < NOW() - INTERVAL '5 minutes'
         RETURNING *
     `;
-    for (const row of interrupted) await writeReceipt(db, userId, row);
+    await Promise.all(interrupted.map((row) => writeReceipt(db, userId, row)));
 
     if (!runtimeConfigured()) return;
 
@@ -188,11 +197,15 @@ export async function drainQueue(userId: string): Promise<void> {
     for (const { id } of waiting) {
         if (Date.now() - started >= DRAIN_BUDGET_MS) return;
         // The claim: of two concurrent drains, only one gets the row back.
-        const [claimed] = await db`
-            UPDATE agent_tasks SET status = 'in_progress', started_at = NOW(), updated_at = NOW()
-            WHERE id = ${id as string} AND status = 'queued'
-            RETURNING *
-        `;
+        const [claimed] = await withQueryTimeout(
+            db`
+                UPDATE agent_tasks SET status = 'in_progress', started_at = NOW(), updated_at = NOW()
+                WHERE id = ${id as string} AND status = 'queued'
+                RETURNING *
+            `,
+            'task claim',
+            DRAIN_QUERY_MS
+        );
         if (!claimed) continue;
         const task = toTask(claimed);
 
@@ -218,14 +231,18 @@ export async function drainQueue(userId: string): Promise<void> {
         }
 
         const done = status !== 'queued';
-        const [row] = await db`
-            UPDATE agent_tasks
-            SET status = ${status}, result = ${result ? JSON.stringify(result) : null}::jsonb, error = ${error},
-                started_at = CASE WHEN ${done} THEN started_at END,
-                completed_at = CASE WHEN ${done} THEN NOW() END, updated_at = NOW()
-            WHERE id = ${task.id}
-            RETURNING *
-        `;
+        const [row] = await withQueryTimeout(
+            db`
+                UPDATE agent_tasks
+                SET status = ${status}, result = ${result ? JSON.stringify(result) : null}::jsonb, error = ${error},
+                    started_at = CASE WHEN ${done} THEN started_at END,
+                    completed_at = CASE WHEN ${done} THEN NOW() END, updated_at = NOW()
+                WHERE id = ${task.id}
+                RETURNING *
+            `,
+            'task update',
+            DRAIN_QUERY_MS
+        );
         if (!done) return;
         await writeReceipt(db, userId, row);
     }

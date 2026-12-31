@@ -30,10 +30,10 @@ export interface AgentRuntimeBridge {
 
 export const DEFAULT_DISPATCH_TIMEOUT_MS = 10_000;
 
-/** Nothing reached a runtime: the task stays queued. */
+/** Nothing can have reached a runtime: the task stays queued. */
 export class RuntimeUnavailableError extends Error {}
 
-/** The runtime refused the task, or may already have it: never retried. */
+/** The runtime rejected the task, or may already have it: never retried. */
 export class DispatchError extends Error {
     constructor(message: string, readonly sessionId: string | null = null) {
         super(message);
@@ -43,6 +43,16 @@ export class DispatchError extends Error {
 /** null when no runtime is configured. */
 export function getMotorPoolBaseUrl(): string | null {
     return process.env.MOTOR_POOL_URL?.trim().replace(/\/$/, '') || null;
+}
+
+const UNCONFIRMED = 'It may or may not have reached the runtime';
+
+/** DNS and refused-connection failures: the request never left. */
+const NEVER_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']);
+
+function neverSent(error: unknown): boolean {
+    const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
+    return typeof cause?.code === 'string' && NEVER_SENT.has(cause.code);
 }
 
 /**
@@ -69,8 +79,8 @@ export const motorPoolBridge: AgentRuntimeBridge = {
                 signal: controller.signal,
             });
 
-        // Once a session exists the work may have started, so every later
-        // failure reports the id and is not retried.
+        // The first request already carries the task, so only a failure that
+        // proves nothing arrived is retried.
         let sessionId: string | null = null;
         try {
             const sessionRes = await post('/api/sessions', {
@@ -83,15 +93,19 @@ export const motorPoolBridge: AgentRuntimeBridge = {
             if ([400, 413, 422].includes(sessionRes.status)) {
                 throw new DispatchError(`The agent runtime rejected the task (${sessionRes.status})`);
             }
-            if (!sessionRes.ok) throw new RuntimeUnavailableError(`The agent runtime answered ${sessionRes.status}`);
+            if (sessionRes.status === 429 || sessionRes.status === 503) {
+                throw new RuntimeUnavailableError(`The agent runtime answered ${sessionRes.status}`);
+            }
+            if (!sessionRes.ok) {
+                throw new DispatchError(`The agent runtime answered ${sessionRes.status}. ${UNCONFIRMED}`);
+            }
 
             const session = (await sessionRes.json().catch(() => null)) as
                 | { id?: unknown; session?: { id?: unknown } }
                 | null;
             const rawSessionId = session?.session?.id ?? session?.id;
             sessionId = typeof rawSessionId === 'string' && rawSessionId.trim() ? rawSessionId.trim() : null;
-            // It said yes, so a session may exist: asking again could make another.
-            if (!sessionId) throw new DispatchError('The agent runtime accepted the task but returned no session id');
+            if (!sessionId) throw new DispatchError(`The agent runtime returned no session id. ${UNCONFIRMED}`);
 
             const messageRes = await post(`/api/sessions/${encodeURIComponent(sessionId)}/message`, {
                 message: JSON.stringify({ type: task.type, payload: task.payload }),
@@ -105,7 +119,8 @@ export const motorPoolBridge: AgentRuntimeBridge = {
             if (error instanceof DispatchError || error instanceof RuntimeUnavailableError) throw error;
             logger.warn('[Agent Bridge] runtime request failed:', error);
             if (sessionId) throw new DispatchError(`Delivery was not confirmed; check session ${sessionId}`, sessionId);
-            throw new RuntimeUnavailableError('The agent runtime could not be reached');
+            if (neverSent(error)) throw new RuntimeUnavailableError('The agent runtime could not be reached');
+            throw new DispatchError(`The request to the agent runtime failed or timed out. ${UNCONFIRMED}`);
         } finally {
             clearTimeout(timeoutId);
         }

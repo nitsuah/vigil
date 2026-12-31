@@ -79,7 +79,8 @@ export function JourneysAgentRuns({ repoName, fullName }: { repoName: string; fu
     };
 
     // Every waiting run stays listed, so it can be cancelled; only history is cut.
-    const shown = tasks.filter((task, index) => task.status === 'queued' || index < SHOWN);
+    const history = tasks.filter((task) => task.status !== 'queued').slice(0, SHOWN);
+    const shown = tasks.filter((task) => task.status === 'queued' || history.includes(task));
 
     return (
         <div className="pt-2 mt-1 border-t border-slate-600/30 space-y-1.5">

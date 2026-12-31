@@ -45,13 +45,36 @@ describe('motorPoolBridge.dispatch', () => {
         expect(vi.mocked(fetch).mock.calls[1][0]).toBe('http://motor-pool.test/api/sessions/sess-abc/message');
     });
 
+    const failed = (code: string) => () => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code } }));
+
     it.each([
-        ['cannot be reached', () => Promise.reject(new Error('ECONNREFUSED'))],
+        ['refuses the connection', failed('ECONNREFUSED')],
+        ['does not resolve', failed('ENOTFOUND')],
+        ['answers 429', () => Promise.resolve(reply({}, 429))],
         ['answers 503', () => Promise.resolve(reply({}, 503))],
-        ['is not an agent runtime (404)', () => Promise.resolve(reply({}, 404))],
     ])('leaves the task retryable when the runtime %s', async (_name, respond) => {
         vi.mocked(fetch).mockImplementationOnce(respond);
         await expect(motorPoolBridge.dispatch(task)).rejects.toBeInstanceOf(RuntimeUnavailableError);
+    });
+
+    it.each([
+        ['the connection drops', failed('ECONNRESET')],
+        ['the error has no cause', () => Promise.reject(new Error('socket hang up'))],
+        ['the runtime answers 500', () => Promise.resolve(reply({}, 500))],
+        ['the runtime answers 504', () => Promise.resolve(reply({}, 504))],
+    ])('never retries the first request when %s', async (_name, respond) => {
+        vi.mocked(fetch).mockImplementationOnce(respond);
+        await expect(motorPoolBridge.dispatch(task)).rejects.toThrow(/may or may not have reached the runtime/);
+    });
+
+    it('never retries a first request that timed out', async () => {
+        vi.mocked(fetch).mockImplementationOnce(
+            (_url, init) =>
+                new Promise((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason)))
+        );
+        const error = await motorPoolBridge.dispatch(task, 5).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(DispatchError);
+        expect((error as Error).message).toMatch(/may or may not have reached the runtime/);
     });
 
     it.each([400, 413, 422])('fails a task the runtime rejects with %i', async (status) => {
