@@ -95,7 +95,9 @@ export async function enqueueTask(input: {
                 ${randomUUID()}, ${input.type}, ${input.priority}, ${JSON.stringify(input.payload)}::jsonb,
                 ${input.meta ? JSON.stringify(input.meta) : null}::jsonb, ${input.userId}, ${input.email ?? null}
             WHERE (
-                SELECT COUNT(*) FROM agent_tasks WHERE submitted_by_id = ${input.userId} AND status = 'queued'
+                -- claimed tasks count too: one may come back to the queue
+                SELECT COUNT(*) FROM agent_tasks
+                WHERE submitted_by_id = ${input.userId} AND status IN ('queued', 'in_progress')
             ) < ${MAX_QUEUED_PER_USER}
             RETURNING *
         `,
@@ -197,15 +199,25 @@ export async function drainQueue(userId: string): Promise<void> {
     for (const { id } of waiting) {
         if (Date.now() - started >= DRAIN_BUDGET_MS) return;
         // The claim: of two concurrent drains, only one gets the row back.
-        const [claimed] = await withQueryTimeout(
-            db`
-                UPDATE agent_tasks SET status = 'in_progress', started_at = NOW(), updated_at = NOW()
-                WHERE id = ${id as string} AND status = 'queued'
-                RETURNING *
-            `,
-            'task claim',
-            DRAIN_QUERY_MS
-        );
+        // A Neon query runs each time it is awaited: wrap it so it runs once.
+        const claim = Promise.resolve(db`
+            UPDATE agent_tasks SET status = 'in_progress', started_at = NOW(), updated_at = NOW()
+            WHERE id = ${id as string} AND status = 'queued'
+            RETURNING *
+        `);
+        const [claimed] = await withQueryTimeout(claim, 'task claim', DRAIN_QUERY_MS).catch((cause) => {
+            // The query isn't cancelled. If it still claims the task, hand it back: nothing was sent.
+            claim
+                .then(async ([late]) => {
+                    if (!late) return;
+                    await db`
+                        UPDATE agent_tasks SET status = 'queued', started_at = NULL, updated_at = NOW()
+                        WHERE id = ${id as string} AND status = 'in_progress'
+                    `;
+                })
+                .catch(() => {});
+            throw cause;
+        });
         if (!claimed) continue;
         const task = toTask(claimed);
 

@@ -47,12 +47,17 @@ export function getMotorPoolBaseUrl(): string | null {
 
 const UNCONFIRMED = 'It may or may not have reached the runtime';
 
-/** DNS and refused-connection failures: the request never left. */
+/**
+ * DNS and refused-connection failures: the request never left. Node gives a
+ * cause code; Workers only a message, and reports a refused connection like a
+ * dropped one, so only its DNS message counts.
+ */
 const NEVER_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']);
 
 function neverSent(error: unknown): boolean {
     const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
-    return typeof cause?.code === 'string' && NEVER_SENT.has(cause.code);
+    if (typeof cause?.code === 'string') return NEVER_SENT.has(cause.code);
+    return error instanceof Error && error.message.includes('failed to lookup address information');
 }
 
 /**
@@ -93,7 +98,7 @@ export const motorPoolBridge: AgentRuntimeBridge = {
             if ([400, 413, 422].includes(sessionRes.status)) {
                 throw new DispatchError(`The agent runtime rejected the task (${sessionRes.status})`);
             }
-            if (sessionRes.status === 429 || sessionRes.status === 503) {
+            if ([404, 429, 503].includes(sessionRes.status)) {
                 throw new RuntimeUnavailableError(`The agent runtime answered ${sessionRes.status}`);
             }
             if (!sessionRes.ok) {

@@ -50,7 +50,12 @@ describe('motorPoolBridge.dispatch', () => {
     it.each([
         ['refuses the connection', failed('ECONNREFUSED')],
         ['does not resolve', failed('ENOTFOUND')],
+        ['answers 404', () => Promise.resolve(reply({}, 404))],
         ['answers 429', () => Promise.resolve(reply({}, 429))],
+        [
+            'does not resolve on Workers',
+            () => Promise.reject(new Error('Network connection failed: failed to lookup address information')),
+        ],
         ['answers 503', () => Promise.resolve(reply({}, 503))],
     ])('leaves the task retryable when the runtime %s', async (_name, respond) => {
         vi.mocked(fetch).mockImplementationOnce(respond);
@@ -60,6 +65,7 @@ describe('motorPoolBridge.dispatch', () => {
     it.each([
         ['the connection drops', failed('ECONNRESET')],
         ['the error has no cause', () => Promise.reject(new Error('socket hang up'))],
+        ['Workers loses the connection', () => Promise.reject(new Error('Network connection lost.'))],
         ['the runtime answers 500', () => Promise.resolve(reply({}, 500))],
         ['the runtime answers 504', () => Promise.resolve(reply({}, 504))],
     ])('never retries the first request when %s', async (_name, respond) => {

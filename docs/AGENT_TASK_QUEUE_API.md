@@ -16,7 +16,7 @@ Tasks are stored in the `agent_tasks` table. Vigil never runs a task itself; it 
 | `failed`      | The runtime rejected it, or it may or may not have reached the runtime. Not retried, so work is never sent twice. |
 | `cancelled`   | Cancelled while still queued.                                                                                     |
 
-A task goes back to the queue only when nothing can have arrived: no runtime configured, DNS failure, connection refused, or a 429 or 503 answer.
+A task goes back to the queue only when nothing can have arrived: no runtime configured, DNS failure, connection refused, or a 404, 429 or 503 answer. On Cloudflare Workers a refused connection looks like a dropped one, so it is not retried.
 
 Waiting tasks are sent after a task is submitted and after the queue is read. A user can have 50 waiting at once.
 

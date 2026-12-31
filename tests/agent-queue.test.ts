@@ -6,6 +6,8 @@ import { DRAIN_BUDGET_MS, drainQueue, enqueueTask, QueueFullError } from '@/lib/
 /** Every statement and its values; `rows` answers by the first matching fragment. */
 let calls: { sql: string; values: unknown[] }[] = [];
 let rows: [string, unknown[]][] = [];
+/** The label of a query that should time out. */
+let timedOut = '';
 const db = (strings: TemplateStringsArray, ...values: unknown[]) => {
     const sql = strings.join('?').replace(/\s+/g, ' ');
     calls.push({ sql, values });
@@ -15,7 +17,8 @@ db.transaction = (queries: Promise<unknown>[]) => Promise.all(queries);
 vi.mock('@/lib/db', () => ({
     getNeonClient: () => db,
     ensureSchema: vi.fn(),
-    withQueryTimeout: (promise: Promise<unknown>) => promise,
+    withQueryTimeout: (promise: Promise<unknown>, label: string) =>
+        label === timedOut ? Promise.reject(new Error(`${label} timed out`)) : promise,
 }));
 vi.mock('@/lib/log', () => ({ default: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
@@ -32,6 +35,7 @@ describe('drainQueue', () => {
     beforeEach(() => {
         vi.stubEnv('MOTOR_POOL_URL', 'http://motor-pool.test');
         calls = [];
+        timedOut = '';
         dispatch.mockReset();
         rows = [
             ["status = 'queued' ORDER BY", [{ id: 't1' }, { id: 't2' }]],
@@ -64,6 +68,13 @@ describe('drainQueue', () => {
         await drainQueue('7');
         expect(dispatch).toHaveBeenCalledTimes(1);
         vi.useRealTimers();
+    });
+
+    it('hands back a task whose claim lands after it timed out, without sending it', async () => {
+        timedOut = 'task claim';
+        await expect(drainQueue('7')).rejects.toThrow('task claim timed out');
+        await vi.waitFor(() => expect(calls.some((c) => c.sql.includes("SET status = 'queued'"))).toBe(true));
+        expect(dispatch).not.toHaveBeenCalled();
     });
 
     it('marks a delivered task dispatched and writes its receipt', async () => {
