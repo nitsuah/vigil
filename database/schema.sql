@@ -238,6 +238,26 @@ CREATE TABLE IF NOT EXISTS agent_task_receipts (
 CREATE INDEX IF NOT EXISTS idx_agent_task_receipts_created ON agent_task_receipts(created_at);
 CREATE INDEX IF NOT EXISTS idx_agent_task_receipts_type ON agent_task_receipts(type);
 
+-- Durable agent task queue (lib/agent-queue.ts)
+CREATE TABLE IF NOT EXISTS agent_tasks (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  priority TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'queued',
+  payload JSONB NOT NULL,
+  meta JSONB,
+  result JSONB,
+  error TEXT,
+  submitted_by_id TEXT NOT NULL,
+  submitted_by_email TEXT,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  started_at TIMESTAMP WITH TIME ZONE,
+  completed_at TIMESTAMP WITH TIME ZONE
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_tasks_owner ON agent_tasks(submitted_by_id, status, created_at);
+
 -- Repo snapshots: time-series of per-repo signals for velocity/tech-debt trending
 CREATE TABLE IF NOT EXISTS repo_snapshots (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

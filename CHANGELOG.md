@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Feature: queue agent runs of the `/journeys` review, adopt and fix modes; the agent task queue is now stored in the database (new `agent_tasks` table). (#716)
+- Change: agent tasks are no longer reported as completed by simulated execution. Without a runtime (`MOTOR_POOL_URL`, which no longer defaults to localhost) they stay queued.
 - Security: patched the `ws` (high) and `glob` (moderate) advisories reported by `npm audit` (`ws` 8.23.4, `glob` 15.0.20).
 - Security: patched a moderate `minimatch` advisory in a development dependency (GHSA-p9q2-3w37-w9wr).
 - CI: the journeys now run on pull requests that change the UI, so a stale screenshot baseline is caught before the nightly run. (#335, #336)

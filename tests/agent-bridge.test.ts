@@ -1,190 +1,108 @@
 /**
- * Tests for lib/agent-bridge.ts — the dispatch bridge between vigil's
- * agent task queue and agent-board's local model runtime ("motor-pool").
- *
- * Focus: once a session has been created in the runtime, every failure path
- * (a non-ok response, a thrown network error, or the shared deadline firing
- * mid-delivery) must still report that session id and the runtime name in a
- * degraded record. Losing that information — which the original inline
- * implementation did for the network-error case, and which consolidating the
- * timeout into a single `finally` would have made worse — leaves a live
- * session in agent-board that the queue can neither trace nor cancel, while
- * the task is nonetheless marked "completed" via the simulated fallback: the
- * same work can end up executing both for real and as a simulation.
+ * lib/agent-bridge.ts: delivery to the agent runtime. The queue retries only
+ * what throws RuntimeUnavailableError, so anything that may have reached the
+ * runtime must throw DispatchError instead.
  */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-    motorPoolBridge,
+    DispatchError,
     getMotorPoolBaseUrl,
+    motorPoolBridge,
+    RuntimeUnavailableError,
     type DispatchableTask,
 } from '@/lib/agent-bridge';
 
 vi.mock('@/lib/log', () => ({ default: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
-const task: DispatchableTask = {
-    id: 'task-1',
-    type: 'lint',
-    payload: { repo: 'vigil' },
-    priority: 'normal',
-};
+const task: DispatchableTask = { id: 'task-1', type: 'lint', payload: { repo: 'vigil' }, priority: 'normal' };
 
-function jsonResponse(body: unknown, ok = true, status = ok ? 200 : 500): Response {
-    return {
-        ok,
-        status,
-        json: () => Promise.resolve(body),
-    } as unknown as Response;
-}
+const reply = (body: unknown, status = 200) =>
+    ({ ok: status < 300, status, json: () => Promise.resolve(body) }) as unknown as Response;
 
 describe('motorPoolBridge.dispatch', () => {
-    const originalEnv = process.env.MOTOR_POOL_URL;
-
     beforeEach(() => {
         vi.stubGlobal('fetch', vi.fn());
-        process.env.MOTOR_POOL_URL = 'http://motor-pool.test';
+        vi.stubEnv('MOTOR_POOL_URL', 'http://motor-pool.test/');
     });
-
     afterEach(() => {
         vi.unstubAllGlobals();
-        // Assigning `undefined` to process.env would coerce it to the string
-        // "undefined" instead of removing the key.
-        if (originalEnv === undefined) {
-            delete process.env.MOTOR_POOL_URL;
-        } else {
-            process.env.MOTOR_POOL_URL = originalEnv;
-        }
+        vi.unstubAllEnvs();
     });
 
-    it('reads the runtime base URL from MOTOR_POOL_URL, defaulting to localhost:3000', () => {
-        delete process.env.MOTOR_POOL_URL;
-        expect(getMotorPoolBaseUrl()).toBe('http://localhost:3000');
-        process.env.MOTOR_POOL_URL = 'http://motor-pool.test';
-        expect(getMotorPoolBaseUrl()).toBe('http://motor-pool.test');
+    it('has no runtime unless MOTOR_POOL_URL is set, and makes no request without one', async () => {
+        vi.stubEnv('MOTOR_POOL_URL', '');
+        expect(getMotorPoolBaseUrl()).toBeNull();
+        await expect(motorPoolBridge.dispatch(task)).rejects.toBeInstanceOf(RuntimeUnavailableError);
+        expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('returns a dispatched record with the session id on the full happy path', async () => {
-        const fetchMock = vi.mocked(fetch);
-        fetchMock
-            .mockResolvedValueOnce(jsonResponse({ session: { id: 'sess-abc' } })) // create session
-            .mockResolvedValueOnce(jsonResponse({ delivered: true }));           // deliver message
-
+    it('creates a session, delivers the task and reports the session id', async () => {
+        vi.mocked(fetch)
+            .mockResolvedValueOnce(reply({ session: { id: 'sess-abc' } }))
+            .mockResolvedValueOnce(reply({}));
         const result = await motorPoolBridge.dispatch(task);
-
-        expect(result.acknowledgement).toBe('Task dispatched to motor-pool');
-        expect(result.runtime).toBe('motor-pool');
         expect(result.motorPoolSessionId).toBe('sess-abc');
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(vi.mocked(fetch).mock.calls[1][0]).toBe('http://motor-pool.test/api/sessions/sess-abc/message');
     });
 
-    it('falls back to plain simulated execution when session creation itself fails', async () => {
-        const fetchMock = vi.mocked(fetch);
-        fetchMock.mockResolvedValueOnce(jsonResponse({}, false, 500));
+    const failed = (code: string) => () => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code } }));
 
-        const result = await motorPoolBridge.dispatch(task);
-
-        expect(result.acknowledgement).toBe('Task executed (simulated)');
-        // No session was ever created — nothing to trace, so no degraded markers.
-        expect(result.runtime).toBeUndefined();
-        expect(result.motorPoolSessionId).toBeUndefined();
-        expect(result.dispatchDegraded).toBeUndefined();
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+    it.each([
+        ['refuses the connection', failed('ECONNREFUSED')],
+        ['does not resolve', failed('ENOTFOUND')],
+        ['answers 404', () => Promise.resolve(reply({}, 404))],
+        ['answers 429', () => Promise.resolve(reply({}, 429))],
+        [
+            'does not resolve on Workers',
+            () => Promise.reject(new Error('Network connection failed: failed to lookup address information')),
+        ],
+        ['answers 503', () => Promise.resolve(reply({}, 503))],
+    ])('leaves the task retryable when the runtime %s', async (_name, respond) => {
+        vi.mocked(fetch).mockImplementationOnce(respond);
+        await expect(motorPoolBridge.dispatch(task)).rejects.toBeInstanceOf(RuntimeUnavailableError);
     });
 
-    it('rejects a non-string session id and falls back to plain simulated execution', async () => {
-        const fetchMock = vi.mocked(fetch);
-        // A malformed runtime response: id is an object, not a string.
-        fetchMock.mockResolvedValueOnce(jsonResponse({ session: { id: { nested: true } } }));
-
-        const result = await motorPoolBridge.dispatch(task);
-
-        expect(result.acknowledgement).toBe('Task executed (simulated)');
-        expect(result.motorPoolSessionId).toBeUndefined();
-        // Only the session-creation call should have fired — an invalid id
-        // must never be interpolated into the follow-up request URL.
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+    it.each([
+        ['the connection drops', failed('ECONNRESET')],
+        ['the error has no cause', () => Promise.reject(new Error('socket hang up'))],
+        ['Workers loses the connection', () => Promise.reject(new Error('Network connection lost.'))],
+        ['the runtime answers 500', () => Promise.resolve(reply({}, 500))],
+        ['the runtime answers 504', () => Promise.resolve(reply({}, 504))],
+    ])('never retries the first request when %s', async (_name, respond) => {
+        vi.mocked(fetch).mockImplementationOnce(respond);
+        await expect(motorPoolBridge.dispatch(task)).rejects.toThrow(/may or may not have reached the runtime/);
     });
 
-    it('URL-encodes the session id before requesting the message endpoint', async () => {
-        const fetchMock = vi.mocked(fetch);
-        fetchMock
-            .mockResolvedValueOnce(jsonResponse({ session: { id: 'sess/with?special#chars' } }))
-            .mockResolvedValueOnce(jsonResponse({ delivered: true }));
-
-        await motorPoolBridge.dispatch(task);
-
-        const messageCall = fetchMock.mock.calls[1];
-        expect(messageCall[0]).toBe(
-            'http://motor-pool.test/api/sessions/sess%2Fwith%3Fspecial%23chars/message'
+    it('never retries a first request that timed out', async () => {
+        vi.mocked(fetch).mockImplementationOnce(
+            (_url, init) =>
+                new Promise((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason)))
         );
+        const error = await motorPoolBridge.dispatch(task, 5).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(DispatchError);
+        expect((error as Error).message).toMatch(/may or may not have reached the runtime/);
     });
 
-    it('preserves the session id and marks the record degraded when message delivery is rejected', async () => {
-        const fetchMock = vi.mocked(fetch);
-        fetchMock
-            .mockResolvedValueOnce(jsonResponse({ session: { id: 'sess-orphan-1' } }))
-            .mockResolvedValueOnce(jsonResponse({}, false, 502));
-
-        const result = await motorPoolBridge.dispatch(task);
-
-        expect(result.acknowledgement).toBe('Task executed (simulated)');
-        expect(result.runtime).toBe('motor-pool');
-        expect(result.motorPoolSessionId).toBe('sess-orphan-1');
-        expect(result.dispatchDegraded).toBe(true);
+    it.each([400, 413, 422])('fails a task the runtime rejects with %i', async (status) => {
+        vi.mocked(fetch).mockResolvedValueOnce(reply({}, status));
+        await expect(motorPoolBridge.dispatch(task)).rejects.toBeInstanceOf(DispatchError);
     });
 
-    it('preserves the session id when message delivery throws (network error / abort)', async () => {
-        const fetchMock = vi.mocked(fetch);
-        fetchMock
-            .mockResolvedValueOnce(jsonResponse({ session: { id: 'sess-orphan-2' } }))
-            .mockRejectedValueOnce(new Error('socket hang up'));
-
-        const result = await motorPoolBridge.dispatch(task);
-
-        expect(result.acknowledgement).toBe('Task executed (simulated)');
-        expect(result.runtime).toBe('motor-pool');
-        expect(result.motorPoolSessionId).toBe('sess-orphan-2');
-        expect(result.dispatchDegraded).toBe(true);
+    it.each([
+        ['has no session id', () => Promise.resolve(reply({}, 201))],
+        ['is unreadable', () => Promise.resolve({ ok: true, status: 200, json: () => Promise.reject(new Error('html')) } as unknown as Response)],
+    ])('never retries when a successful creation reply %s', async (_name, respond) => {
+        vi.mocked(fetch).mockImplementationOnce(respond);
+        await expect(motorPoolBridge.dispatch(task)).rejects.toBeInstanceOf(DispatchError);
     });
 
-    it('preserves the session id when the shared deadline aborts mid-delivery', async () => {
-        // Regression guard for consolidating the timer into a single `finally`:
-        // the deadline now spans both requests, so an abort firing after
-        // session creation succeeded must still be traceable, not silently
-        // indistinguishable from "no session was ever created".
-        const fetchMock = vi.mocked(fetch);
-        fetchMock
-            .mockResolvedValueOnce(jsonResponse({ session: { id: 'sess-timeout' } }))
-            .mockImplementationOnce((_url, init) => {
-                const signal = (init as RequestInit)?.signal;
-                return new Promise((_resolve, reject) => {
-                    signal?.addEventListener('abort', () => reject(new Error('This operation was aborted')));
-                });
-            });
-
-        const result = await motorPoolBridge.dispatch(task, 20);
-
-        expect(result.motorPoolSessionId).toBe('sess-timeout');
-        expect(result.dispatchDegraded).toBe(true);
-    });
-
-    it('does not mark the record degraded when no session was ever created (plain network failure)', async () => {
-        const fetchMock = vi.mocked(fetch);
-        fetchMock.mockRejectedValueOnce(new Error('DNS lookup failed'));
-
-        const result = await motorPoolBridge.dispatch(task);
-
-        expect(result.acknowledgement).toBe('Task executed (simulated)');
-        expect(result.motorPoolSessionId).toBeUndefined();
-        expect(result.dispatchDegraded).toBeUndefined();
-    });
-
-    it('still fails a simulated "fail" task type when no runtime is configured', async () => {
-        const fetchMock = vi.mocked(fetch);
-        fetchMock.mockRejectedValueOnce(new Error('connection refused'));
-
-        await expect(motorPoolBridge.dispatch({ ...task, type: 'fail' })).rejects.toThrow(
-            'Task execution failed by request'
-        );
+    it.each([
+        ['is refused', () => Promise.resolve(reply({}, 500))],
+        ['is not confirmed', () => Promise.reject(new Error('timed out'))],
+    ])('never retries once a session exists and delivery %s', async (_name, respond) => {
+        vi.mocked(fetch).mockResolvedValueOnce(reply({ id: 'sess-1' })).mockImplementationOnce(respond);
+        const error = await motorPoolBridge.dispatch(task).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(DispatchError);
+        expect((error as DispatchError).sessionId).toBe('sess-1');
     });
 });
