@@ -4,6 +4,7 @@
 
 - Feature: queue agent runs of the `/journeys` review, adopt and fix modes; the agent task queue is now stored in the database (new `agent_tasks` table). (#716)
 - Change: agent tasks are no longer reported as completed by simulated execution. Without a runtime (`MOTOR_POOL_URL`, which no longer defaults to localhost) they stay queued.
+- Security: patched a moderate `minimatch` advisory in a development dependency (GHSA-p9q2-3w37-w9wr).
 - CI: the journeys now run on pull requests that change the UI, so a stale screenshot baseline is caught before the nightly run. (#335, #336)
 - Feature: click a repo on the PMO relationship map to see its details, what it uses and what uses it; nodes have depth shading and work from the keyboard. (#782, #783)
 - Feature: delete stale branches from the dashboard (badge, checklist, confirmation; default, protected and open-PR branches excluded) and clean up hidden repos in one step. (#766, #773, #780)
