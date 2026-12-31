@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security: patched the `ws` (high) and `glob` (moderate) advisories reported by `npm audit` (`ws` 8.23.4, `glob` 15.0.20).
 - Security: patched a moderate `minimatch` advisory in a development dependency (GHSA-p9q2-3w37-w9wr).
 - CI: the journeys now run on pull requests that change the UI, so a stale screenshot baseline is caught before the nightly run. (#335, #336)
 - Feature: click a repo on the PMO relationship map to see its details, what it uses and what uses it; nodes have depth shading and work from the keyboard. (#782, #783)
