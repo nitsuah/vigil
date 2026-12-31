@@ -386,7 +386,7 @@ POST /api/mcp
 
 ### Agent Task Queue
 
-See [docs/AGENT_TASK_QUEUE_API.md](docs/AGENT_TASK_QUEUE_API.md) for the full contract.
+See [docs/AGENT_TASK_QUEUE_API.md](docs/AGENT_TASK_QUEUE_API.md) for the full contract. Tasks are delivered to the agent runtime set in `MOTOR_POOL_URL`; without one they stay queued.
 
 ```bash
 # Submit a new agent task
@@ -394,7 +394,7 @@ POST /api/agent/tasks
 { "type": "string", "payload": { ... }, "priority": "normal" }
 
 # Poll task status / retrieve result
-GET /api/agent/tasks/[id]
+GET /api/agent/tasks?id=<taskId>
 ```
 
 ### PMO

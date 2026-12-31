@@ -54,6 +54,7 @@ function HandoffButton({ repoName, item, onHandoff }: {
 }): React.JSX.Element {
     const [loading, setLoading] = useState(false);
     const [done, setDone] = useState(!!item.agent_task_id);
+    const [waiting, setWaiting] = useState(false);
     const [err, setErr] = useState<string | null>(null);
 
     const handle = async (): Promise<void> => {
@@ -71,7 +72,8 @@ function HandoffButton({ repoName, item, onHandoff }: {
                     }),
                 });
                 if (!taskRes.ok) throw new Error('Agent task queue error');
-                const { task } = await taskRes.json() as { task: { id: string } };
+                const { task, runtimeConfigured } = await taskRes.json() as { task: { id: string }; runtimeConfigured?: boolean };
+                setWaiting(runtimeConfigured === false);
                 queuedHandoffs.set(item.id, task.id);
             }
             const taskId = queuedHandoffs.get(item.id)!;
@@ -96,7 +98,7 @@ function HandoffButton({ repoName, item, onHandoff }: {
     if (done) {
         return (
             <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-medium shrink-0">
-                <CheckCircle2 className="h-3 w-3" /> Queued
+                <CheckCircle2 className="h-3 w-3" /> {waiting ? 'Queued, no runtime yet' : 'Queued'}
             </span>
         );
     }

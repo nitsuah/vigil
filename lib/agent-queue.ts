@@ -1,0 +1,218 @@
+/**
+ * The durable agent task queue. A task stays queued until a runtime accepts it;
+ * vigil never runs or imitates the work itself.
+ */
+import { randomUUID } from 'node:crypto';
+import {
+    DispatchError,
+    getMotorPoolBaseUrl,
+    motorPoolBridge,
+    type AgentTaskRecord,
+} from '@/lib/agent-bridge';
+import { ensureSchema, getNeonClient, withQueryTimeout } from '@/lib/db';
+import logger from '@/lib/log';
+
+export type TaskPriority = 'low' | 'normal' | 'high';
+export type TaskStatus = 'queued' | 'in_progress' | 'dispatched' | 'failed' | 'cancelled';
+
+export interface AgentTask {
+    id: string;
+    type: string;
+    priority: TaskPriority;
+    status: TaskStatus;
+    payload: AgentTaskRecord;
+    meta: AgentTaskRecord | null;
+    result: AgentTaskRecord | null;
+    /** Why it failed, or why it is still waiting. */
+    error: string | null;
+    createdAt: string;
+    updatedAt: string;
+    startedAt: string | null;
+    completedAt: string | null;
+}
+
+/** Most tasks one user can have waiting at once. */
+export const MAX_QUEUED_PER_USER = 50;
+/** Most tasks one drain sends, so a request's after() stays short. */
+const DRAIN_BATCH = 5;
+
+export class QueueFullError extends Error {}
+
+export const runtimeConfigured = (): boolean => getMotorPoolBaseUrl() !== null;
+
+const iso = (value: unknown): string | null =>
+    value ? new Date(value as string | Date).toISOString() : null;
+
+function toTask(row: Record<string, unknown>): AgentTask {
+    return {
+        id: row.id as string,
+        type: row.type as string,
+        priority: row.priority as TaskPriority,
+        status: row.status as TaskStatus,
+        payload: row.payload as AgentTaskRecord,
+        meta: (row.meta ?? null) as AgentTaskRecord | null,
+        result: (row.result ?? null) as AgentTaskRecord | null,
+        error: (row.error ?? null) as string | null,
+        createdAt: iso(row.created_at)!,
+        updatedAt: iso(row.updated_at)!,
+        startedAt: iso(row.started_at),
+        completedAt: iso(row.completed_at),
+    };
+}
+
+async function database() {
+    const db = getNeonClient();
+    await withQueryTimeout(ensureSchema(db), 'ensureSchema');
+    return db;
+}
+
+export async function enqueueTask(input: {
+    type: string;
+    payload: AgentTaskRecord;
+    priority: TaskPriority;
+    meta?: AgentTaskRecord;
+    userId: string;
+    email?: string | null;
+}): Promise<AgentTask> {
+    const db = await database();
+    const [{ count }] = await db`
+        SELECT COUNT(*)::int AS count FROM agent_tasks
+        WHERE submitted_by_id = ${input.userId} AND status = 'queued'
+    `;
+    if (Number(count) >= MAX_QUEUED_PER_USER) {
+        throw new QueueFullError(`You already have ${MAX_QUEUED_PER_USER} tasks waiting; cancel some first`);
+    }
+    const [row] = await db`
+        INSERT INTO agent_tasks (id, type, priority, payload, meta, submitted_by_id, submitted_by_email)
+        VALUES (
+            ${randomUUID()}, ${input.type}, ${input.priority}, ${JSON.stringify(input.payload)}::jsonb,
+            ${input.meta ? JSON.stringify(input.meta) : null}::jsonb, ${input.userId}, ${input.email ?? null}
+        )
+        RETURNING *
+    `;
+    return toTask(row);
+}
+
+export async function getTask(userId: string, id: string): Promise<AgentTask | null> {
+    const db = await database();
+    const [row] = await db`SELECT * FROM agent_tasks WHERE id = ${id} AND submitted_by_id = ${userId}`;
+    return row ? toTask(row) : null;
+}
+
+/** The caller's newest tasks, optionally only those for one repository. */
+export async function listTasks(userId: string, repo: string | null = null): Promise<AgentTask[]> {
+    const db = await database();
+    const rows = await db`
+        SELECT * FROM agent_tasks
+        WHERE submitted_by_id = ${userId} AND (${repo}::text IS NULL OR payload->>'repo' = ${repo})
+        ORDER BY created_at DESC
+        LIMIT 100
+    `;
+    return rows.map(toTask);
+}
+
+/** Only a waiting task can be cancelled; one already sent is the runtime's. */
+export async function cancelTask(userId: string, id: string): Promise<boolean> {
+    const db = await database();
+    const rows = await db`
+        UPDATE agent_tasks SET status = 'cancelled', error = NULL, completed_at = NOW(), updated_at = NOW()
+        WHERE id = ${id} AND submitted_by_id = ${userId} AND status = 'queued'
+        RETURNING id
+    `;
+    return rows.length > 0;
+}
+
+/** A durable record of what left the queue. Failing to write it is logged, not fatal. */
+async function writeReceipt(db: ReturnType<typeof getNeonClient>, userId: string, row: Record<string, unknown>) {
+    const task = toTask(row);
+    const sessionId = (task.result?.motorPoolSessionId as string | undefined) ?? null;
+    try {
+        await withQueryTimeout(
+            db`
+                INSERT INTO agent_task_receipts (
+                    task_id, type, priority, status, payload, meta, result, error,
+                    motor_pool_session_id, submitted_by_email, submitted_by_id,
+                    created_at, queued_at, started_at, completed_at
+                )
+                VALUES (
+                    ${task.id}, ${task.type}, ${task.priority}, ${task.status},
+                    ${JSON.stringify(task.payload)}, ${task.meta ? JSON.stringify(task.meta) : null},
+                    ${task.result ? JSON.stringify(task.result) : null}, ${task.error},
+                    ${sessionId}, ${(row.submitted_by_email ?? null) as string | null}, ${userId},
+                    ${task.createdAt}, ${task.createdAt}, ${task.startedAt}, ${task.completedAt}
+                )
+            `,
+            'receipt insert'
+        );
+    } catch (error) {
+        logger.warn(`[agent-queue] Failed to write the receipt for task ${task.id}:`, error);
+    }
+}
+
+/**
+ * Sends the caller's waiting tasks to the runtime, oldest and highest priority
+ * first. Stops at the first sign that no runtime is reachable.
+ */
+export async function drainQueue(userId: string): Promise<void> {
+    if (!runtimeConfigured()) return;
+    const db = await database();
+
+    // An instance that died mid-send leaves the task claimed. It may have been
+    // delivered, so it is failed rather than sent twice.
+    await db`
+        UPDATE agent_tasks
+        SET status = 'failed', error = 'Interrupted while sending; it may or may not have reached the runtime',
+            completed_at = NOW(), updated_at = NOW()
+        WHERE submitted_by_id = ${userId} AND status = 'in_progress' AND updated_at < NOW() - INTERVAL '5 minutes'
+    `;
+
+    const waiting = await db`
+        SELECT id FROM agent_tasks WHERE submitted_by_id = ${userId} AND status = 'queued'
+        ORDER BY CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, created_at
+        LIMIT ${DRAIN_BATCH}
+    `;
+
+    for (const { id } of waiting) {
+        // The claim: of two concurrent drains, only one gets the row back.
+        const [claimed] = await db`
+            UPDATE agent_tasks SET status = 'in_progress', started_at = NOW(), updated_at = NOW()
+            WHERE id = ${id as string} AND status = 'queued'
+            RETURNING *
+        `;
+        if (!claimed) continue;
+        const task = toTask(claimed);
+
+        let status: TaskStatus = 'dispatched';
+        let result: AgentTaskRecord | null = null;
+        let error: string | null = null;
+        try {
+            result = await motorPoolBridge.dispatch({
+                id: task.id,
+                type: task.type,
+                payload: task.payload,
+                priority: task.priority,
+                meta: task.meta ?? undefined,
+            });
+        } catch (cause) {
+            error = cause instanceof Error ? cause.message : 'Dispatch failed';
+            if (cause instanceof DispatchError) {
+                status = 'failed';
+                result = cause.sessionId ? { motorPoolSessionId: cause.sessionId } : null;
+            } else {
+                status = 'queued';
+            }
+        }
+
+        const done = status !== 'queued';
+        const [row] = await db`
+            UPDATE agent_tasks
+            SET status = ${status}, result = ${result ? JSON.stringify(result) : null}::jsonb, error = ${error},
+                started_at = CASE WHEN ${done} THEN started_at END,
+                completed_at = CASE WHEN ${done} THEN NOW() END, updated_at = NOW()
+            WHERE id = ${task.id}
+            RETURNING *
+        `;
+        if (!done) return;
+        await writeReceipt(db, userId, row);
+    }
+}

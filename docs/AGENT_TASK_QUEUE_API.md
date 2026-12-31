@@ -4,14 +4,34 @@
 
 Defines the contract for authenticated agent task submission, queueing, execution, and task-status retrieval.
 
+## Lifecycle
+
+Tasks are stored in the `agent_tasks` table. Vigil never runs a task itself; it delivers it to the agent runtime named by `MOTOR_POOL_URL`.
+
+| Status        | Meaning                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| `queued`      | Waiting. Stays here while no runtime is configured or reachable.                                       |
+| `in_progress` | Being sent.                                                                                            |
+| `dispatched`  | The runtime accepted it. Vigil does not learn the outcome of the run.                                  |
+| `failed`      | The runtime rejected it, or delivery could not be confirmed. Not retried, so work is never sent twice. |
+| `cancelled`   | Cancelled while still queued.                                                                          |
+
+Waiting tasks are sent after a task is submitted and after the queue is read. A user can have 50 waiting at once.
+
 ## Endpoint
 
 - **POST /api/agent/tasks**
-  - Submit a new agent task to the queue.
+  - Submit a task. Types starting `journeys-` are reserved (see below).
 - **GET /api/agent/tasks?id=<taskId>**
   - Retrieve one task by id.
-- **GET /api/agent/tasks**
-  - Retrieve all known tasks plus queue summary counts.
+- **GET /api/agent/tasks** (optional `?repo=owner/name`)
+  - The caller's newest tasks plus status counts.
+- **GET /api/agent/tasks?receipts=true**
+  - Records of tasks that left the queue.
+- **DELETE /api/agent/tasks?id=<taskId>**
+  - Cancel a queued task.
+- **POST /api/repos/[name]/journeys/agent**
+  - Queue a `/journeys` mode: `{ fullName, mode: "review" | "adopt" | "fix", issue?, feature? }`. Needs write access. `fix` needs `issue`; `adopt` with `feature` adds one journey. The server writes the prompt.
 
 ### Request Body
 
@@ -24,22 +44,8 @@ Defines the contract for authenticated agent task submission, queueing, executio
 }
 ```
 
-### Response
+### Responses
 
-- **202 Accepted**
-  - `{ task, status: 'accepted', queuedAt }`
-- **200 OK** (GET)
-  - `?id=<taskId>`: `{ success: true, task }`
-  - no query: `{ success: true, tasks, summary }`
-- **401 Unauthorized**
-  - `{ error: 'Unauthorized' }`
-- **404 Not Found**
-  - `{ error: 'Task not found' }`
-- **400 Bad Request**
-  - `{ error, details }` (invalid task payload) or `{ error: 'Malformed request' }`
-
-### Notes
-
-- Authentication is required for submission and retrieval.
-- Queue execution is currently an in-memory runner with simulated dispatch response payloads.
-- Queue state resets when the API process restarts; persistence is a follow-up enhancement.
+- **202 Accepted** (POST): `{ task, status: 'accepted', queuedAt, runtimeConfigured }`
+- **200 OK**: `{ success: true, task }` or `{ success: true, tasks, summary, runtimeConfigured }`
+- **400** invalid task, **401** not signed in, **403** no write access (journeys), **404** not found, **429** queue full, **503** queue unavailable

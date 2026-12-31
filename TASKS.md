@@ -49,15 +49,6 @@ Two portfolio initiatives moved here from stash: (1) CI-generated diagrams and P
 - [x] Add `visual_setup` to `/api/context`.
   - Priority: P1
   - Done 2026-10-09: per repo for the portfolio and single-repo contexts, so stash's SOTU can render its Visual setup table without doing it by hand.
-- [ ] Journeys in vigil, beyond detection (see the 2026-10-09 journeys brief).
-  - Priority: P1
-  - Context:
-    - [x] Done 2026-11-23: read `bot/journeys` `metrics/<month>.jsonl` (last run, flaky count, `@feature` coverage) and the open `bot:journey` / `bot:review` counts. Shown on repo details, with a PMO rollup that flags red nightlies (`lib/journeys-metrics.ts`).
-    - [x] Done 2026-12-29: "Run journeys now" (`workflow_dispatch`, write access required).
-    - [x] Done 2026-12-29: "Enable nightly journeys" scaffold PR (Fix on the Journeys practice); vigil creates the labels.
-    - [x] Done 2026-12-29: `journeys` counts in the health score (not in repos with no journeys and no root `package.json`).
-    - Agent-queued `review`, `adopt|add`, `fix` runs with the SKILL.md mode as the prompt.
-  - Acceptance Criteria (met 2026-12-29): a repo with no journeys can be scaffolded from vigil; `journeys` is scored.
 - [ ] Showcase audit: features no journey covers, plus "features linked" on the dashboard.
   - Priority: P1
   - Context:
@@ -119,6 +110,7 @@ _None open. The rate-limiter identity item is under Done._
 
 ## Done
 
+- [x] Journeys in vigil, beyond detection: metrics rollup, run now, nightly scaffold, scoring and queued agent runs (#716). Done 2026-12-31: see FEATURES.md.
 - [x] Done 2026-12-30: dark and light theme with a toggle in the headers and Settings (#763). See FEATURES.
 - [x] Zombie-branch detection with bulk delete and hidden-repo cleanup. Done 2026-12-29: see FEATURES.md.
       _Condensed, one line per item. Full detail lives in FEATURES.md and CHANGELOG.md. The section must stay, because vigil's own TASKS parser expects Done / In Progress / Todo._

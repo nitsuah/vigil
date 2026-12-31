@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, Route } from 'lucide-react';
 import type { JourneysHealth } from '@/lib/journeys-metrics';
+import { JourneysAgentRuns } from './JourneysAgentRuns';
 import { JourneysStatusBadge } from './JourneysStatusBadge';
 
 interface JourneysSectionProps {
@@ -86,8 +87,9 @@ export function JourneysSection({ repoName, repoUrl, fullName, practiceStatus, i
         return () => controller.abort();
     }, [hasNightly, repoName, isAuthenticated, attempt]);
 
-    // Repos without journeys have nothing to show; dormant ones say what is missing.
-    if (practiceStatus !== 'healthy' && practiceStatus !== 'dormant') return null;
+    // A repo without journeys only offers agent runs, to someone signed in.
+    const missing = practiceStatus === 'missing';
+    if (practiceStatus !== 'healthy' && practiceStatus !== 'dormant' && !(missing && isAuthenticated)) return null;
     if (hasNightly && !isAuthenticated) return null;
 
     return (
@@ -100,7 +102,8 @@ export function JourneysSection({ repoName, repoUrl, fullName, practiceStatus, i
                 {state.kind === 'ready' && hasNightly && <JourneysStatusBadge status={state.health.status} />}
             </div>
             <div className="px-4 py-3 space-y-1.5" aria-live="polite">
-                {!hasNightly && (
+                {missing && <p className="text-xs text-slate-400">This repo has no journeys yet.</p>}
+                {!hasNightly && !missing && (
                     <p className="text-xs text-slate-400">Journeys exist but no nightly workflow runs them, so there are no results to show.</p>
                 )}
                 {hasNightly && state.kind === 'loading' && (
@@ -154,6 +157,9 @@ export function JourneysSection({ repoName, repoUrl, fullName, practiceStatus, i
                         <Row label="Open bot:journey issues"><IssueCount count={state.health.openJourneyIssues} capped={state.health.journeyIssuesCapped} href={issuesHref(repoUrl, 'bot:journey')} /></Row>
                         <Row label="Open bot:review issues"><IssueCount count={state.health.openReviewIssues} capped={state.health.reviewIssuesCapped} href={issuesHref(repoUrl, 'bot:review')} /></Row>
                     </>
+                )}
+                {isAuthenticated && repoName && fullName && (
+                    <JourneysAgentRuns key={fullName} repoName={repoName} fullName={fullName} />
                 )}
             </div>
         </div>

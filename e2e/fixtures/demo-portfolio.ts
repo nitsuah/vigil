@@ -173,6 +173,7 @@ export async function mockApi(target: Page | BrowserContext): Promise<void> {
   await target.route('**/api/relationships', (route) => route.fulfill(json(RELATIONSHIPS)));
   await target.route('**/api/gemini-status', (route) => route.fulfill(json({ status: 'ok' })));
   await target.route('**/api/github-rate-limit', (route) => route.fulfill(json({ core: { remaining: 5000, limit: 5000, reset: 0 } })));
+  await target.route('**/api/agent/tasks?*', (route) => route.fulfill(json({ success: true, tasks: [], runtimeConfigured: false })));
   await target.route('**/api/pmo/overview', (route) => route.fulfill(json(PMO)));
   await target.route('**/api/pmo/journeys', (route) => route.fulfill(json(JOURNEYS_ROLLUP)));
   await target.route('**/api/metrics/overview*', (route) => route.fulfill(json(METRICS_OVERVIEW)));

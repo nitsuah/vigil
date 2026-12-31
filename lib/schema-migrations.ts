@@ -169,9 +169,28 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
     `CREATE INDEX IF NOT EXISTS idx_tasks_subsection ON tasks(subsection)`,
     `CREATE INDEX IF NOT EXISTS idx_tasks_open_priority ON tasks(priority) WHERE status <> 'done'`,
 
+    // agent_tasks: the durable agent task queue (lib/agent-queue.ts). A task
+    // stays 'queued' until a runtime accepts it.
+    `CREATE TABLE IF NOT EXISTS agent_tasks (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      priority TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'queued',
+      payload JSONB NOT NULL,
+      meta JSONB,
+      result JSONB,
+      error TEXT,
+      submitted_by_id TEXT NOT NULL,
+      submitted_by_email TEXT,
+      created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+      started_at TIMESTAMP WITH TIME ZONE,
+      completed_at TIMESTAMP WITH TIME ZONE
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_agent_tasks_owner ON agent_tasks(submitted_by_id, status, created_at)`,
+
     // agent_task_receipts: persistent log of agent task queue runs (session
-    // receipts). The in-memory queue in app/api/agent/tasks/route.ts is lost on
-    // restart; this table keeps a durable record of what each agent session did.
+    // receipts): one row per task that left the queue for a runtime or failed.
     `CREATE TABLE IF NOT EXISTS agent_task_receipts (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       task_id TEXT NOT NULL,

@@ -21,138 +21,88 @@ export interface DispatchableTask {
 export interface AgentRuntimeBridge {
     /** Stable identifier reported back to the queue with each result. */
     readonly name: string;
-    /** Dispatch a task and return the record stored on the queue item. */
+    /**
+     * Deliver a task. Throws RuntimeUnavailableError when nothing was delivered
+     * and trying again later is safe, DispatchError when it is not.
+     */
     dispatch(task: DispatchableTask, timeoutMs?: number): Promise<AgentTaskRecord>;
 }
 
 export const DEFAULT_DISPATCH_TIMEOUT_MS = 10_000;
 
-export function getMotorPoolBaseUrl(): string {
-    return process.env.MOTOR_POOL_URL || 'http://localhost:3000';
+/** Nothing reached a runtime: the task stays queued. */
+export class RuntimeUnavailableError extends Error {}
+
+/** The runtime refused the task, or may already have it: never retried. */
+export class DispatchError extends Error {
+    constructor(message: string, readonly sessionId: string | null = null) {
+        super(message);
+    }
 }
 
-/**
- * Local, dependency-free execution used when the runtime is unreachable so the
- * queue always settles instead of hanging on a missing dev server.
- */
-export async function executeTaskSimulated(task: DispatchableTask): Promise<AgentTaskRecord> {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-
-    if (task.type === 'fail') {
-        throw new Error('Task execution failed by request');
-    }
-
-    return {
-        acknowledgement: 'Task executed (simulated)',
-        type: task.type,
-        priority: task.priority,
-        payload: task.payload,
-        meta: task.meta ?? null,
-        executedAt: new Date().toISOString(),
-    };
+/** null when no runtime is configured. */
+export function getMotorPoolBaseUrl(): string | null {
+    return process.env.MOTOR_POOL_URL?.trim().replace(/\/$/, '') || null;
 }
 
 /**
  * v0 bridge to agent-board's local model runtime.
  *
- * Creates a session for the task, delivers the task body as the session's first
- * message, and returns the session id so the queue can correlate the run.
- * Any transport failure degrades to simulated execution rather than failing the
- * task, matching the queue's existing contract.
+ * Creates a session for the task and delivers the task body as the session's
+ * first message. Delivery is all vigil learns: the run itself happens in the
+ * runtime.
  */
 export const motorPoolBridge: AgentRuntimeBridge = {
     name: 'motor-pool',
 
     async dispatch(task: DispatchableTask, timeoutMs = DEFAULT_DISPATCH_TIMEOUT_MS): Promise<AgentTaskRecord> {
+        const baseUrl = getMotorPoolBaseUrl();
+        if (!baseUrl) throw new RuntimeUnavailableError('No agent runtime is configured (MOTOR_POOL_URL)');
+
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(new Error('Request timed out')), timeoutMs);
-        const baseUrl = getMotorPoolBaseUrl();
-
-        // Tracked outside the try block so the catch handler can still report
-        // it: once a session exists in the runtime, every subsequent failure
-        // (a non-ok response, a network error, or the shared deadline firing
-        // mid-delivery) must surface that id rather than silently discarding
-        // it. Without this, the queue marks the task "completed" via the
-        // simulated fallback while a live, untraceable session — one that may
-        // have already received the message — is orphaned in agent-board,
-        // risking the same work executing twice under two different records.
-        let createdSessionId: string | null = null;
-
-        // Degrade to simulated execution but keep the runtime name and any
-        // session id so the caller can still trace/reconcile an orphaned
-        // session instead of losing all evidence it was ever created.
-        const degrade = async (): Promise<AgentTaskRecord> => ({
-            ...(await executeTaskSimulated(task)),
-            runtime: motorPoolBridge.name,
-            motorPoolSessionId: createdSessionId,
-            dispatchDegraded: true,
-        });
-
-        try {
-            const sessionRes = await fetch(`${baseUrl}/api/sessions`, {
+        const post = (path: string, body: unknown) =>
+            fetch(`${baseUrl}${path}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    name: `overseer-${task.id}`,
-                    type: task.type,
-                    payload: task.payload,
-                    priority: task.priority,
-                    meta: task.meta ?? {},
-                }),
+                body: JSON.stringify(body),
                 signal: controller.signal,
             });
 
-            if (!sessionRes.ok) {
-                logger.warn(
-                    `[Agent Bridge] session creation failed (${sessionRes.status}); falling back to simulated execution`
-                );
-                return executeTaskSimulated(task);
+        // Once a session exists the work may have started, so every later
+        // failure reports the id and is not retried.
+        let sessionId: string | null = null;
+        try {
+            const sessionRes = await post('/api/sessions', {
+                name: `overseer-${task.id}`,
+                type: task.type,
+                payload: task.payload,
+                priority: task.priority,
+                meta: task.meta ?? {},
+            });
+            if (sessionRes.status === 400 || sessionRes.status === 422) {
+                throw new DispatchError(`The agent runtime rejected the task (${sessionRes.status})`);
             }
+            if (!sessionRes.ok) throw new RuntimeUnavailableError(`The agent runtime answered ${sessionRes.status}`);
 
             const session: { id?: unknown; session?: { id?: unknown } } = await sessionRes.json();
             const rawSessionId = session?.session?.id ?? session?.id;
-            const sessionId = typeof rawSessionId === 'string' ? rawSessionId.trim() : '';
+            sessionId = typeof rawSessionId === 'string' && rawSessionId.trim() ? rawSessionId.trim() : null;
+            if (!sessionId) throw new RuntimeUnavailableError('The agent runtime returned no session id');
 
-            if (!sessionId) {
-                logger.warn('[Agent Bridge] runtime returned an invalid session id; falling back to simulated execution');
-                return executeTaskSimulated(task);
-            }
-
-            // From here on a real session exists in the runtime, so every exit
-            // path — including the catch block below — must report it.
-            createdSessionId = sessionId;
-
-            // Session creation alone does not deliver work — the runtime picks
-            // the task up from the session's first message.
-            const messageRes = await fetch(`${baseUrl}/api/sessions/${encodeURIComponent(sessionId)}/message`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    message: JSON.stringify({ type: task.type, payload: task.payload }),
-                }),
-                signal: controller.signal,
+            const messageRes = await post(`/api/sessions/${encodeURIComponent(sessionId)}/message`, {
+                message: JSON.stringify({ type: task.type, payload: task.payload }),
             });
-
             if (!messageRes.ok) {
-                logger.warn(
-                    `[Agent Bridge] message delivery failed (${messageRes.status}); falling back to simulated execution`
-                );
-                return degrade();
+                throw new DispatchError(`Delivery failed (${messageRes.status}); check session ${sessionId}`, sessionId);
             }
 
-            return {
-                acknowledgement: 'Task dispatched to motor-pool',
-                runtime: motorPoolBridge.name,
-                motorPoolSessionId: sessionId,
-                type: task.type,
-                priority: task.priority,
-                payload: task.payload,
-                meta: task.meta ?? null,
-                executedAt: new Date().toISOString(),
-            };
+            return { runtime: motorPoolBridge.name, motorPoolSessionId: sessionId, dispatchedAt: new Date().toISOString() };
         } catch (error) {
-            logger.warn('[Agent Bridge] runtime unavailable, using simulated execution:', error);
-            return createdSessionId ? degrade() : executeTaskSimulated(task);
+            if (error instanceof DispatchError || error instanceof RuntimeUnavailableError) throw error;
+            logger.warn('[Agent Bridge] runtime request failed:', error);
+            if (sessionId) throw new DispatchError(`Delivery was not confirmed; check session ${sessionId}`, sessionId);
+            throw new RuntimeUnavailableError('The agent runtime could not be reached');
         } finally {
             clearTimeout(timeoutId);
         }
